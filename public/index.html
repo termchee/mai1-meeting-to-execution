@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAI1 Meeting-to-Execution (เดโม)</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>MAI1 · จากประชุมสู่การลงมือทำ</h1>
+    <div class="badges" data-testid="demo-badges">
+      <span class="badge warn">เดโม Phase 1</span>
+      <span class="badge">ข้อมูลสมมติ</span>
+      <span class="badge" id="mode-badge" data-testid="mode-badge">ตัวสกัด: กำลังตรวจ…</span>
+    </div>
+  </div>
+  <label class="actor">
+    <span>ผู้ใช้จำลอง <em>(ตัวจำลองบทบาท ไม่ใช่ระบบสิทธิ์จริง)</em></span>
+    <select id="actor" data-testid="actor-select"></select>
+    <small id="actor-roles"></small>
+  </label>
+</header>
+<nav id="nav" class="tabs"></nav>
+<div id="flash" class="flash" role="status" aria-live="polite"></div>
+<main id="main"></main>
+<footer class="foot">ระบบเดโมในเครื่อง ไม่เชื่อม SharePoint/Teams/Planner เรียกออกนอกเครื่องเฉพาะ API ของโมเดลเมื่อเปิดใช้ตัวสกัด AI ไม่มีข้อมูลบริษัทจริง</footer>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
