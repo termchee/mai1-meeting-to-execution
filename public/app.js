@@ -1,4 +1,4 @@
-import { FILE_LIMIT_BYTES, fileToTranscript } from './transcript-file.js';
+import { FILE_LIMIT_BYTES, fileToTranscript, suggestMeta } from './transcript-file.js';
 // Single-page demo UI. All server data is rendered with textContent; nothing from a transcript is treated as HTML.
 const KIND = {
   create_task: 'งานใหม่', update_task: 'แก้งานเดิม', update_routine_occurrence: 'แก้รอบงาน routine',
@@ -303,11 +303,33 @@ async function viewImport() {
     const r = fileToTranscript(picked.name, await picked.text());
     if (r.error) { file.value = ''; return flash(r.error, true); }
     f.text.value = r.text;
-    if (!f.title.value) f.title.value = picked.name.replace(/\.[^.]+$/, '').slice(0, 120);
     fileNote.textContent = `อ่านไฟล์ ${picked.name} แล้ว ${r.text.split('\n').length} บรรทัด — ตรวจข้อความด้านล่างก่อนกดนำเข้า`;
+    autofill({ fileName: picked.name, fileModified: picked.lastModified });
   } });
   const owner = people('paste-owner', 'เจ้าของการประชุม');
   const coord = people('paste-coordinator', 'ผู้ประสานประชุม (MAC)');
+  // Fills only fields the user has left empty, marks them, and says where each guess came from.
+  const autoNote = h('div', { class: 'mute small', tid: 'paste-autofill-note' });
+  const FIELD_NAME = { title: 'ชื่อการประชุม', date: 'วันประชุม', time: 'เวลา', projectId: 'โปรเจกต์', orgUnitId: 'หน่วยงาน', seriesId: 'ชุดการประชุม', ownerId: 'เจ้าของการประชุม', coordinatorId: 'ผู้ประสานประชุม' };
+  function autofill(fileInfo = {}) {
+    if (!f.text.value.trim()) return flash('ยังไม่มีข้อความบันทึกประชุมให้อ่าน', true);
+    const inputs = { title: f.title, date: f.date, time: f.time, projectId: f.project, orgUnitId: f.org, seriesId: f.series, ownerId: owner.querySelector('select'), coordinatorId: coord.querySelector('select') };
+    const { values, why } = suggestMeta({ text: f.text.value, ref: S.ref, actorId: S.actor, ...fileInfo });
+    const dateWasEmpty = !f.date.value;
+    const filled = [];
+    for (const [k, el] of Object.entries(inputs)) {
+      const empty = k === 'time' ? dateWasEmpty && !el.dataset.touched : !el.value;
+      if (!values[k] || !empty) continue;
+      el.value = values[k];
+      if (el.value !== values[k]) { el.value = ''; continue; }
+      el.classList.add('autofilled');
+      filled.push(`${FIELD_NAME[k]} (${why[k]})`);
+    }
+    autoNote.textContent = filled.length ? `เติมให้อัตโนมัติ ${filled.length} ช่อง โปรดตรวจก่อนนำเข้า: ${filled.join(' · ')}` : 'ไม่มีช่องว่างที่เดาได้จากบันทึกนี้';
+  }
+  for (const el of [f.title, f.date, f.time, f.project, f.org, f.series, owner.querySelector('select'), coord.querySelector('select')]) {
+    el.addEventListener('input', () => { el.classList.remove('autofilled'); el.dataset.touched = '1'; });
+  }
   mount(
     h('section', { class: 'card', tid: 'extractor-card' }, h('h2', null, 'ตัวสกัดข้อเสนอจากบันทึกประชุม'),
       h('label', { class: 'field' }, 'ใช้ตัวสกัด', mode),
@@ -326,6 +348,7 @@ async function viewImport() {
         owner, coord, h('label', { class: 'field' }, 'รหัสแหล่งที่มา', f.sourceKey)),
       h('label', { class: 'field' }, 'อัปโหลดไฟล์ .txt หรือ .vtt (ไม่บังคับ — ข้อมูลสมมติเท่านั้น)', file), fileNote,
       h('label', { class: 'field' }, 'ข้อความบันทึกประชุม *', f.text),
+      h('div', { class: 'row btns' }, h('button', { class: 'ghost', tid: 'paste-autofill', onclick: () => autofill() }, 'เติมช่องด้านบนจากบันทึกให้อัตโนมัติ')), autoNote,
       h('div', { class: 'row btns' }, h('button', { tid: 'paste-submit', onclick: () => {
         if (!f.date.value || !f.time.value) return flash('ต้องระบุวันและเวลาประชุม', true);
         return doImport({ sourceType: 'paste', text: f.text.value, meta: {

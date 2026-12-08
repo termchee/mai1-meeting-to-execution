@@ -40,3 +40,69 @@ export function fileToTranscript(name, raw) {
   if (!text) return { error: 'ไม่พบข้อความบันทึกประชุมในไฟล์' };
   return { text };
 }
+
+const pad = (n) => String(n).padStart(2, '0');
+/** A Date as { date: 'YYYY-MM-DD', time: 'HH:MM' } on the Asia/Bangkok clock (UTC+7, no daylight saving). */
+function bangkok(ms) {
+  const d = new Date(ms + 7 * 3600_000);
+  return { date: `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`, time: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}` };
+}
+const bare = (s) => String(s).replace(/^คุณ/, '').trim().toLowerCase();
+
+/**
+ * Guesses the meeting form fields from the transcript text, the file and who is importing. Plain rules, no AI:
+ * every guess comes with the reason shown to the user, and anything without evidence is left empty.
+ * @returns {{ values: object, why: object }} keys: title, date, time, projectId, orgUnitId, seriesId, ownerId, coordinatorId
+ */
+export function suggestMeta({ text = '', fileName = '', fileModified = null, now = Date.now(), ref, actorId = null }) {
+  const values = {};
+  const why = {};
+  const set = (k, v, reason) => { if (v) { values[k] = v; why[k] = reason; } };
+  const body = String(text);
+
+  const stem = String(fileName).replace(/\.[^.]+$/, '').trim();
+  if (stem) set('title', stem.slice(0, 120), 'จากชื่อไฟล์');
+
+  const m = stem.match(/(20\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?:[T_ -]?([01]\d|2[0-3])[-:.]?([0-5]\d))?/);
+  if (m) {
+    set('date', `${m[1]}-${m[2]}-${m[3]}`, 'จากวันที่ในชื่อไฟล์');
+    if (m[4]) set('time', `${m[4]}:${m[5]}`, 'จากเวลาในชื่อไฟล์');
+  } else if (Number.isFinite(fileModified)) {
+    const b = bangkok(fileModified);
+    set('date', b.date, 'เดาจากเวลาแก้ไขไฟล์ล่าสุด');
+    set('time', b.time, 'เดาจากเวลาแก้ไขไฟล์ล่าสุด');
+  } else {
+    set('date', bangkok(now).date, 'ไม่พบวันที่ในบันทึก จึงใส่วันนี้');
+  }
+
+  const count = (needle) => (needle ? body.toLowerCase().split(String(needle).toLowerCase()).length - 1 : 0);
+  const top = (rows) => {
+    const sorted = rows.filter((r) => r.n > 0).sort((a, b) => b.n - a.n);
+    return sorted.length && (sorted.length === 1 || sorted[0].n > sorted[1].n) ? sorted[0] : null;
+  };
+  const project = top((ref?.projects || []).map((p) => ({ p, n: count(p.id) })));
+  if (project) set('projectId', project.p.id, `รหัส ${project.p.id} ถูกพูดถึง ${project.n} ครั้ง`);
+
+  // Speakers that are people in the system, in order of first appearance.
+  const speakers = [];
+  for (const line of body.split('\n')) {
+    const label = line.match(/^(?:[A-Za-z0-9_-]{1,20}\s*\|\s*[0-9:.]{1,12}\s*\|\s*)?([^:：|]{1,60})[:：]\s/)?.[1];
+    if (!label) continue;
+    const same = (ref?.people || []).filter((p) => bare(p.name) === bare(label));
+    if (same.length === 1 && !speakers.includes(same[0])) speakers.push(same[0]); // a name shared by two people is not a match
+  }
+  if (project) set('orgUnitId', project.p.orgUnitId, `หน่วยงานของโปรเจกต์ ${project.p.id}`);
+  else {
+    const org = top([...new Set(speakers.map((s) => s.orgUnitId))].map((id) => ({ id, n: speakers.filter((s) => s.orgUnitId === id).length })));
+    if (org) set('orgUnitId', org.id, 'หน่วยงานของผู้พูดส่วนใหญ่');
+  }
+  if (speakers[0]) set('ownerId', speakers[0].id, `เดาจากผู้พูดคนแรก (${speakers[0].name})`);
+
+  const me = (ref?.people || []).find((p) => p.id === actorId);
+  if (me) {
+    set('coordinatorId', me.id, 'คือผู้ใช้ที่กำลังนำเข้า');
+    const series = [...new Set(me.roles.filter((r) => r.scopeType === 'series').map((r) => r.scopeId))];
+    if (series.length === 1) set('seriesId', series[0], `ชุดการประชุมที่ ${me.name} ดูแล`);
+  }
+  return { values, why };
+}

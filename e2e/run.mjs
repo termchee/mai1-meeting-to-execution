@@ -427,6 +427,13 @@ async function desktop(browser) {
   await page.waitForFunction((sel) => document.querySelector(sel).value.length > 0, t('paste-text'));
   const up = await page.inputValue(t('paste-text'));
   check('UX-11', 'อัปโหลด .vtt แล้วได้ข้อความทีละบรรทัดพร้อมเวลาและผู้พูด และเติมชื่อประชุมจากชื่อไฟล์', up === 'S01 | 00:00:01 | หัวหน้าประชุม: ตกลงให้สรุปผล\nS02 | 00:00:03 | อาร์ต: รับครับ' && (await page.inputValue(t('paste-title'))) === 'ประชุมทดลอง', up);
+  const auto = await page.evaluate((ids) => ids.map((id) => document.querySelector(`[data-testid="${id}"]`)).map((el) => [(el.matches('select,input') ? el : el.querySelector('select')).value, (el.matches('select,input') ? el : el.querySelector('select')).classList.contains('autofilled')]), ['paste-date', 'paste-coordinator', 'paste-project']);
+  check('UX-12', 'อัปโหลดแล้วเติมวันประชุมและผู้ประสานให้ พร้อมบอกที่มา ส่วนโปรเจกต์ที่ไม่มีหลักฐานปล่อยว่าง', /^\d{4}-\d{2}-\d{2}$/.test(auto[0][0]) && auto[0][1] && auto[1][0] === 'U-MAC' && auto[2][0] === '' && /เติมให้อัตโนมัติ .*วันประชุม \(.*ผู้ประสานประชุม \(คือผู้ใช้ที่กำลังนำเข้า\)/.test(await page.textContent(t('paste-autofill-note'))), JSON.stringify(auto));
+  await page.selectOption(t('paste-org'), 'O-OTHER');
+  await page.fill(t('paste-text'), up + '\nS03 | 00:00:07 | คุณชัย: งานของ P-ROUTE เลื่อนไปก่อน');
+  await page.click(t('paste-autofill'));
+  check('UX-12', 'กดเติมอัตโนมัติซ้ำ: เติมโปรเจกต์ที่ถูกพูดถึง แต่ไม่ทับช่องที่ผู้ใช้เลือกเอง', (await page.inputValue(t('paste-project'))) === 'P-ROUTE' && (await page.inputValue(t('paste-org'))) === 'O-OTHER');
+  await page.fill(t('paste-text'), up);
   await page.setInputFiles(t('paste-file'), { name: 'x.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF') });
   await page.waitForSelector('.flash, [data-testid="flash"]', { timeout: 3000 }).catch(() => {});
   check('UX-11', 'ไฟล์ชนิดอื่นถูกปฏิเสธและข้อความเดิมไม่ถูกแทนที่', (await page.inputValue(t('paste-text'))) === up && !(await page.evaluate(() => window.__pwned)));

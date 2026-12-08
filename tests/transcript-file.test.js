@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fileToTranscript, vttToLines } from '../public/transcript-file.js';
+import { fileToTranscript, suggestMeta, vttToLines } from '../public/transcript-file.js';
+import { openDb } from '../src/db.js';
+import { ensureSeeded } from '../src/reset.js';
+import { refData } from '../src/views.js';
 import { parseSegments } from '../src/ingest.js';
 
 const VTT = `WEBVTT
@@ -45,4 +48,26 @@ test('file intake: only .txt and .vtt, text only, never empty', () => {
   assert.match(fileToTranscript('a.docx', 'x').error, /\.txt และ \.vtt/);
   assert.ok(fileToTranscript('a.txt', 'ab\u0000cd').error);
   assert.ok(fileToTranscript('a.vtt', 'WEBVTT\n\n').error);
+});
+
+test('form auto-fill: guesses come from the file name, the text and the importer, each with a reason; no evidence, no guess', () => {
+  const db = openDb(':memory:');
+  ensureSeeded(db);
+  const ref = refData(db);
+  const text = 'S01 | 00:00:01 | คุณชัย: ตกลงให้คุณภูมิสรุปผลของโครงการ P-ROUTE\nS02 | 00:00:05 | คุณภูมิ: รับครับ งาน p-route เสร็จวันศุกร์\nS03 | 00:00:09 | เมย์: รับทราบ';
+  const a = suggestMeta({ text, fileName: 'ประชุมผลิต_2026-12-14_0930.vtt', ref, actorId: 'U-MAC' });
+  assert.deepEqual(a.values, { title: 'ประชุมผลิต_2026-12-14_0930', date: '2026-12-14', time: '09:30', projectId: 'P-ROUTE', orgUnitId: 'O-PROD', ownerId: 'U-CHAIR', coordinatorId: 'U-MAC', seriesId: 'M-PROD' });
+  assert.match(a.why.projectId, /2 ครั้ง/);
+  assert.match(a.why.ownerId, /เดา/);
+  // "เมย์" is the name of two people in the seed, so it identifies nobody.
+  assert.equal(suggestMeta({ text: 'เมย์: รับทราบ', ref, actorId: null }).values.ownerId, undefined);
+  // No date in the name → the file's modified time on the Bangkok clock, and it says it is a guess.
+  const b = suggestMeta({ text, fileName: 'notes.txt', fileModified: Date.UTC(2026, 11, 8, 18, 5), ref, actorId: 'U-OTHER' });
+  assert.deepEqual([b.values.date, b.values.time, b.values.seriesId], ['2026-12-09', '01:05', undefined]);
+  assert.match(b.why.date, /เดา/);
+  // Pasted text with nothing to go on: today's date only, plus the importer.
+  const c = suggestMeta({ text: 'สวัสดีครับ', now: Date.UTC(2026, 11, 8, 3, 0), ref, actorId: 'U-MAC' });
+  assert.deepEqual(Object.keys(c.values).sort(), ['coordinatorId', 'date', 'seriesId']);
+  assert.equal(c.values.date, '2026-12-08');
+  assert.match(c.why.date, /ไม่พบวันที่/);
 });

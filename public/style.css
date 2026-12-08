@@ -86,3 +86,6 @@ main[inert] { opacity:.55; }
 .ev.late { background:#fde2e0; } .ev.done { background:#dff3e6; text-decoration:line-through; }
 @media (max-width:560px) { .whose button, .statusrow button, select.mini { width:auto; } .movebtn { width:44px; height:44px; } .filters { flex-wrap:nowrap; overflow-x:auto; padding-bottom:.3rem; } .filters button { width:auto; flex:none; white-space:nowrap; } .seg-ctl button { width:auto; flex:1; min-width:0; } .searchrow { flex-wrap:wrap; } .calnav button, .tabs button { width:auto; } button.primary { align-self:stretch; }
  .board { grid-template-columns:1fr; } .cal { grid-template-columns:1fr; } .dow, .day.pad, .day.empty { display:none; } .day { min-height:0; } .dnum .wide { display:none; } .dnum .narrow { display:inline; } .ev { font-size:.9rem; -webkit-line-clamp:3; } .tabs { position:static; } .tabs a { padding:.35rem .55rem; min-height:36px; } main { padding:.6rem; } .top { padding:.6rem; } .tabs { padding:.4rem .5rem; } .kv { grid-template-columns:1fr; } .kv dt { margin-top:.3rem; } button { width:100%; } .row.btns { flex-direction:column; align-items:stretch; } }
+
+/* fields filled by a guess: the user should look at them before importing */
+.autofilled { border-color: #b7791f !important; background: #fffbea; }
