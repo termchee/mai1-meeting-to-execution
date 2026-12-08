@@ -97,6 +97,7 @@ export function buildProposal(db, meeting, revisionId, segMap, draft, origin = '
   });
   const notes = p.candidates.notes;
   if (draft.questions) notes.questions = draft.questions.map(String).slice(0, 5);
+  if (draft.reviewNote) notes.verifier = String(draft.reviewNote).slice(0, 400);
   const changes = draft.changes || {};
 
   if (['create_task', 'record_decision', 'record_idea', 'ask_clarification', 'no_action', 'create_project_request', 'create_routine_request'].includes(p.kind)) {

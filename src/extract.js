@@ -45,7 +45,7 @@ export function integrationStatus(live = { enabled: false, model: null }) {
   return {
     extractor: mockExtractor.name,
     liveProvider: live.enabled
-      ? { enabled: true, model: live.model, note: 'เรียก API ของผู้ให้บริการโมเดลเมื่อผู้นำเข้าเลือกตัวสกัด AI เท่านั้น' }
+      ? { enabled: true, model: live.model, verifierModel: live.verifierModel || null, note: 'เรียก API ของผู้ให้บริการโมเดลเมื่อผู้นำเข้าเลือกตัวสกัด AI เท่านั้น' }
       : { enabled: false, model: null, note: 'ปิดอยู่: ยังไม่ได้ตั้งค่า credential ของ AI ในเครื่องนี้' },
     sharePoint: { enabled: false, note: 'stub เท่านั้น ยังไม่ได้เชื่อมและยังไม่ได้ตรวจระบบจริง' },
     network: live.enabled ? 'เรียกออกนอกเครื่องเฉพาะ API ของโมเดลตอนสกัดด้วย AI' : 'ไม่มีการเรียกออกนอกเครื่อง',

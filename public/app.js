@@ -159,6 +159,7 @@ function proposalCard(p) {
     p.diff.map((d) => h('div', { class: 'diff', tid: `diff-${k}` }, `${d.label}: `, h('span', { class: 'from' }, d.field === 'dueDate' ? fmtDate(d.from) : String(d.from ?? '-')), ' → ', h('span', { class: 'to' }, d.field === 'dueDate' ? fmtDate(d.to) : String(d.to)))),
     h('dl', { class: 'kv' }, kv),
     p.notes.questions ? h('div', { class: 'mute' }, `คำถามที่ต้องตอบ: ${p.notes.questions.join(' · ')}`) : null,
+    p.notes.verifier ? h('div', { class: 'reasons', tid: `verifier-${k}` }, `AI ผู้ตรวจทักท้วงร่างนี้ (ผู้ร่างทบทวนแล้ว โปรดตรวจจุดนี้เป็นพิเศษ): ${p.notes.verifier}`) : null,
     p.duplicates.length ? h('div', { class: 'reasons' }, 'งานที่อาจซ้ำ: ', p.duplicates.map((d) => `${d.id} “${d.title}” (คล้าย ${Math.round(d.score * 100)}%)`).join(', ')) : null,
     p.reasons.length ? h('div', { class: 'reasons', tid: `reasons-${k}` }, 'ยังค้าง:', h('ul', null, p.reasons.map((r) => h('li', null, th(r.text))))) : null,
     h('details', { class: 'more', tid: `details-${k}` }, h('summary', null, 'รายละเอียดเพิ่มเติม'),
@@ -273,7 +274,7 @@ async function viewImport() {
   const [fixtures, meetings, status] = await Promise.all([api('fixtures'), api('meetings'), api('status')]);
   const ai = status.liveProvider.enabled;
   const mode = h('select', { tid: 'extractor-mode' },
-    ai ? opt('ai', `AI จริง (${status.liveProvider.model})`, true) : null,
+    ai ? opt('ai', status.liveProvider.verifierModel ? `AI จริง 2 ตัว (ผู้ร่าง ${status.liveProvider.model} + ผู้ตรวจ ${status.liveProvider.verifierModel})` : `AI จริง (${status.liveProvider.model})`, true) : null,
     opt('mock', 'ไม่ใช้ AI (ผลตัวอย่างสำเร็จรูป / สร้างด้วยมือ)', !ai));
   const doImport = async (body) => {
     const useAi = mode.value === 'ai';
@@ -311,7 +312,7 @@ async function viewImport() {
     h('section', { class: 'card', tid: 'extractor-card' }, h('h2', null, 'ตัวสกัดข้อเสนอจากบันทึกประชุม'),
       h('label', { class: 'field' }, 'ใช้ตัวสกัด', mode),
       h('p', { class: 'mute', tid: 'extractor-status' }, ai
-        ? `AI จริง: เปิด — AI อ่านบันทึกประชุมแล้วร่างข้อเสนอพร้อมอ้างบรรทัดหลักฐาน ส่วนการจับคู่งานเดิม การส่งต่อผู้มีอำนาจ และการบันทึก เป็นโค้ดตายตัว และทุกรายการต้องมีคนอนุมัติ · SharePoint: ปิด · ${status.network}`
+        ? `AI จริง: เปิด — ${status.liveProvider.verifierModel ? 'AI ตัวแรกอ่านบันทึกประชุมแล้วร่างข้อเสนอพร้อมอ้างบรรทัดหลักฐาน AI ตัวที่สอง (คนละโมเดล) อ่านทวนร่างเทียบกับบันทึกและทักท้วง แล้วตัวแรกแก้ตามหนึ่งรอบ' : 'AI อ่านบันทึกประชุมแล้วร่างข้อเสนอพร้อมอ้างบรรทัดหลักฐาน'} ส่วนการจับคู่งานเดิม การส่งต่อผู้มีอำนาจ และการบันทึก เป็นโค้ดตายตัว และทุกรายการต้องมีคนอนุมัติ · SharePoint: ปิด · ${status.network}`
         : `AI จริง: ปิด (${status.liveProvider.note}) — ตัวอย่าง A และ B ใช้ผลสำเร็จรูป (${status.extractor}) · SharePoint: ปิด · ${status.network}`)),
     h('section', { class: 'card' }, h('h2', null, '1) โหลดตัวอย่างข้อมูลสมมติ'),
       fixtures.map((x) => h('div', { class: 'item' }, h('div', { class: 'row' }, chip('ข้อมูลสมมติ', 'mock'), h('b', null, x.label)),

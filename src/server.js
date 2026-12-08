@@ -69,7 +69,7 @@ async function api(db, req, url, actorId, live) {
   if (req.method === 'GET') {
     switch (path[0]) {
       case 'ref': return views.refData(db);
-      case 'status': return { ...integrationStatus({ enabled: !!live, model: live?.model || null }), limits: LIMITS };
+      case 'status': return { ...integrationStatus({ enabled: !!live, model: live?.model || null, verifierModel: live?.verifierModel || null }), limits: LIMITS };
       case 'fixtures': return Object.values(FIXTURES).map((f) => ({ id: f.id, label: f.label, meta: f.meta, text: f.text }));
       case 'meetings': {
         if (!path[1]) return views.meetingList(db);

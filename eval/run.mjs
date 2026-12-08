@@ -142,14 +142,16 @@ for (const id of ONLY) {
   usage.in += ai.extraction.usage.inputTokens || 0;
   usage.out += ai.extraction.usage.outputTokens || 0;
   usage.ms += ai.extraction.usage.ms;
-  console.log(`${rows.filter((r) => r.pass).length}/${rows.length} · ร่าง ${ai.extraction.drafts.length} · ตัดทิ้ง ${ai.result.dropped.length}`);
-  sections.push({ id, rows, extractor: ai.extraction.extractor, drafts: ai.extraction.drafts.length, dropped: ai.result.dropped, usage: ai.extraction.usage });
+  const ag = ai.extraction.agents || null;
+  const agText = ag ? (ag.error && !ag.checked ? `ผู้ตรวจไม่ทำงาน (${ag.error})` : `ผู้ตรวจทักท้วง ${ag.objections} ร่าง ชี้ตกหล่น ${ag.missed} จุด${ag.revised ? ' → ผู้ร่างแก้ 1 รอบ' : ''}`) : 'ไม่มีผู้ตรวจ';
+  console.log(`${rows.filter((r) => r.pass).length}/${rows.length} · ร่าง ${ai.extraction.drafts.length} · ตัดทิ้ง ${ai.result.dropped.length} · ${agText} · ${(ai.extraction.usage.ms / 1000).toFixed(0)}s`);
+  sections.push({ id, rows, extractor: ai.extraction.extractor, drafts: ai.extraction.drafts.length, dropped: ai.result.dropped, usage: ai.extraction.usage, agText });
 }
 
 const md = [
   '# ผลทดสอบตัวสกัด AI จริง',
   '',
-  `รันเมื่อ ${new Date().toISOString()} ด้วยคำสั่ง \`npm run eval\` · โมเดลที่ตั้งค่า \`${cfg.model}\`${VARIANT === 'minimal' ? ' · **prompt แบบสั้น (ไม่มีกฎ)**' : ''}`,
+  `รันเมื่อ ${new Date().toISOString()} ด้วยคำสั่ง \`npm run eval\` · โมเดลผู้ร่าง \`${cfg.model}\` · โมเดลผู้ตรวจ ${cfg.verifierModel ? `\`${cfg.verifierModel}\`` : 'ไม่ใช้'}${VARIANT === 'minimal' ? ' · **prompt แบบสั้น (ไม่มีกฎ)**' : ''}`,
   '',
   `**ผ่าน ${pass} จาก ${total} ข้อตรวจ** · รวม input ${usage.in} / output ${usage.out} tokens · ${(usage.ms / 1000).toFixed(1)} วินาที`,
   '',
@@ -159,7 +161,7 @@ const md = [
 for (const s of sections) {
   md.push(`## ${FIXTURES[s.id].label}`, '');
   if (s.error) { md.push(`รันไม่สำเร็จ: ${s.error}`, ''); continue; }
-  md.push(`ตัวสกัด \`${s.extractor}\` · ร่าง ${s.drafts} รายการ · ระบบตัดทิ้งเพราะหลักฐานไม่ตรง ${s.dropped.length} รายการ · input ${s.usage.inputTokens} / output ${s.usage.outputTokens} tokens · ${(s.usage.ms / 1000).toFixed(1)} วินาที`, '');
+  md.push(`ตัวสกัด \`${s.extractor}\` · ร่าง ${s.drafts} รายการ · ระบบตัดทิ้งเพราะหลักฐานไม่ตรง ${s.dropped.length} รายการ · ${s.agText} · input ${s.usage.inputTokens} / output ${s.usage.outputTokens} tokens · ${(s.usage.ms / 1000).toFixed(1)} วินาที`, '');
   md.push('| ข้อตรวจ | ผล | รายละเอียด |', '|---|---|---|');
   for (const r of s.rows) md.push(`| ${r.check} | ${r.pass ? 'ผ่าน' : '**ไม่ผ่าน**'} | ${String(r.detail).replace(/\|/g, '/')} |`);
   if (s.dropped.length) md.push('', `รายการที่ถูกตัดทิ้ง: ${s.dropped.join('; ')}`);
