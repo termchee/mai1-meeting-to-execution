@@ -163,6 +163,12 @@ test('hosted mode: every request needs the access code; health probe reveals not
     const ok = await fetch(base + '/api/work', { headers: { 'X-Demo-Actor': 'U-MAC', Host: 'example.test', ...basic(code) } });
     assert.equal(ok.status, 200);
     assert.equal((await fetch(base + '/', { headers: basic(code) })).status, 200);
+    // Signing in with an employee ID fixes the session to that person; the role header can no longer pick someone else.
+    const as = (user, extra = {}) => ({ Authorization: 'Basic ' + Buffer.from(`${user}:${code}`).toString('base64'), ...extra });
+    assert.equal((await (await fetch(base + '/api/status', { headers: as('u-mgr') })).json()).signedInAs, 'U-MGR');
+    assert.equal((await (await fetch(base + '/api/status', { headers: basic(code) })).json()).signedInAs, null);
+    assert.equal((await fetch(base + '/api/admin', { headers: as('U-MGR', { 'X-Demo-Actor': 'U-ADMIN' }) })).status, 403);
+    assert.equal((await fetch(base + '/api/admin', { headers: as('U-ADMIN', { 'X-Demo-Actor': 'U-MGR' }) })).status, 200);
     for (let i = 0; i < 30; i++) await fetch(base + '/', { headers: basic('guess' + i) });
     assert.equal((await fetch(base + '/', { headers: basic(code) })).status, 429);
   } finally {

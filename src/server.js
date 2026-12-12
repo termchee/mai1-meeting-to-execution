@@ -71,7 +71,7 @@ async function api(db, req, url, actorId, live) {
     switch (path[0]) {
       case 'ref': return views.refData(db);
       case 'admin': return admin.overview(db, actorId);
-      case 'status': return { ...integrationStatus({ enabled: !!live, model: live?.model || null, verifierModel: live?.verifierModel || null }), limits: LIMITS };
+      case 'status': return { ...integrationStatus({ enabled: !!live, model: live?.model || null, verifierModel: live?.verifierModel || null }), limits: LIMITS, signedInAs: req.signedIn ?? null };
       case 'fixtures': return Object.values(FIXTURES).map((f) => ({ id: f.id, label: f.label, meta: f.meta, text: f.text }));
       case 'meetings': {
         if (!path[1]) return views.meetingList(db);
@@ -175,7 +175,7 @@ function makeGate(accessCode) {
     const m = /^Basic\s+([A-Za-z0-9+/=]{1,400})$/.exec(String(req.headers.authorization || ''));
     const given = m ? Buffer.from(m[1], 'base64').toString('utf8') : '';
     const code = given.slice(given.indexOf(':') + 1);
-    if (m && timingSafeEqual(digest(code), want)) return true;
+    if (m && timingSafeEqual(digest(code), want)) { req.loginName = given.slice(0, Math.max(0, given.indexOf(':'))).trim().slice(0, 40); return true; }
     if (m) fails.push(now);
     res.writeHead(401, { ...SECURITY, 'WWW-Authenticate': 'Basic realm="MAI1 demo", charset="UTF-8"' });
     res.end('access code required');
@@ -205,7 +205,10 @@ export function createServer(db, { liveExtractor = null, accessCode = null } = {
       if (req.method !== 'GET') { res.writeHead(405, SECURITY); return res.end(); }
       return serveStatic(res, url.pathname);
     }
-    const actorId = String(req.headers['x-demo-actor'] || '').slice(0, 40) || null;
+    // Signing in with an employee ID as the user name fixes the session to that person; any other name keeps the role switcher.
+    const signedIn = req.loginName ? db.prepare('SELECT id FROM person WHERE id = ? AND active = 1').get(req.loginName.toUpperCase())?.id ?? null : null;
+    req.signedIn = signedIn;
+    const actorId = signedIn || String(req.headers['x-demo-actor'] || '').slice(0, 40) || null;
     try {
       send(res, 200, await api(db, req, url, actorId, liveExtractor));
     } catch (e) {

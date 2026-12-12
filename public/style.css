@@ -104,3 +104,9 @@ details.fold > summary { color:var(--mute); font-size:.9rem; }
 .item.off { opacity:.6; } details.fold > h4 { margin:.5rem 0 .2rem; } details.fold label { display:block; margin:.3rem 0; } details.fold .btns { margin-top:.5rem; }
 .item.d1 { margin-left:1.2rem; } .item.d2 { margin-left:2.4rem; } .item.d3 { margin-left:3.6rem; }
 [hidden] { display:none !important; }
+.tablewrap { overflow-x:auto; margin-top:.5rem; } .grid-table { width:100%; border-collapse:collapse; font-size:.9rem; }
+.grid-table th, .grid-table td { text-align:left; padding:.4rem .5rem; border-bottom:1px solid #e3e6ec; vertical-align:middle; white-space:nowrap; }
+.grid-table th { background:#f3f5f9; position:sticky; top:0; font-weight:600; } .grid-table td.num { text-align:right; } .grid-table tr.off td { color:#7a8496; }
+.grid-table tbody tr:not(.formrow):hover { background:#f7f9fc; } .grid-table tr.formrow td { white-space:normal; background:#f9fafc; padding:.7rem; } .grid-table button { min-height:32px; padding:.2rem .6rem; width:auto; }
+.grid-table tr.formrow button { min-height:40px; padding:.4rem .8rem; } .grid-table label { display:block; margin:.3rem 0; } #actor-name { font-size:1rem; color:#fff; }
+.grid-table td.wrap { white-space:normal; min-width:7rem; } .grid-table th, .grid-table td { padding:.4rem .35rem; }

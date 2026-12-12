@@ -582,7 +582,7 @@ async function desktop(browser) {
   await page.fill(t('emp-q'), 'อาร์ต');
   check('ADM', 'ค้นหาชื่อพนักงานกรองรายชื่อได้', (await page.locator(t('emp-U-ART')).isVisible()) && !(await page.locator(t('emp-U-MGR')).isVisible()));
   await page.fill(t('emp-q'), '');
-  await page.click(`${t('emp-U-ART')} summary`);
+  await page.click(t('emp-open-U-ART'));
   await page.selectOption(t('sup-U-ART'), 'U-MGR');
   await page.selectOption(t('dep-U-ART'), 'O-IT');
   await click(page, 'move-U-ART');

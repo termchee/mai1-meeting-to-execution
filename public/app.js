@@ -832,17 +832,26 @@ async function viewAdmin() {
         : h('button', { type: 'button', class: 'ghost', tid: `org-on-${o.id}`, onclick: () => adminAct(() => api(`admin/orgs/${o.id}/activate`, {}), `เปิดใช้งาน ${o.name} แล้ว`) }, 'เปิดใช้งาน'),
       confirmButton('ลบ', `ยืนยันลบ ${o.name}`, `org-del-${o.id}`, 'ghost', () => adminAct(() => api(`admin/orgs/${o.id}/delete`, {}), `ลบ ${o.name} แล้ว`))));
   const tree = (parentId, depth) => orgs.filter((o) => (o.parentId || null) === parentId).flatMap((o) => [orgLine(o, depth), ...tree(o.id, depth + 1)]);
-  const personCard = (p) => {
+  const personRows = (p) => {
     const k = p.id;
-    const state = p.leftAt ? chip(`ลาออกแล้ว ${fmtTime(p.leftAt)}`, 'bad') : p.active ? null : chip('ปิดใช้งาน', 'hold');
-    const box = h('details', { class: 'fold', tid: `emp-${k}`, 'data-name': p.name, open: A.open === k, ontoggle: () => { if (box.open) A.open = k; else if (A.open === k) A.open = null; } },
-      h('summary', null, h('b', null, p.name), ` (${p.id}) · ${orgPath(orgs, p.orgUnitId).join(' › ') || '-'} · หัวหน้า: ${p.supervisorName || 'ยังไม่มี'} `,
-        p.isAdmin ? chip('Admin', 'kind') : null, p.openWork ? chip(`งานค้าง ${p.openWork}`, 'prog') : null, p.reports ? chip(`ลูกทีม ${p.reports}`) : null, state));
-    if (p.leftAt) return put(box, h('p', { class: 'mute small' }, 'ลาออกแล้ว งานที่ยังไม่เสร็จถูกโอนให้หัวหน้างานในตอนนั้น ประวัติเดิมยังอยู่ครบ'));
+    const path = orgPath(orgs, p.orgUnitId);
+    const state = p.leftAt ? chip('ลาออกแล้ว', 'bad') : p.active ? chip('ทำงานอยู่', 'ok') : chip('ปิดใช้งาน', 'hold');
+    const formRow = h('tr', { class: 'formrow', tid: `emp-form-${k}`, hidden: A.open !== k });
+    const toggle = h('button', { type: 'button', class: 'ghost', tid: `emp-open-${k}`, 'aria-expanded': String(A.open === k), onclick: () => {
+      A.open = formRow.hidden ? k : null;
+      for (const r of list.querySelectorAll('tr.formrow')) r.hidden = r !== formRow || A.open !== k;
+      for (const b of list.querySelectorAll('[aria-expanded]')) b.setAttribute('aria-expanded', String(b === toggle && A.open === k));
+    } }, p.leftAt ? 'ดู' : 'จัดการ');
+    const row = h('tr', { tid: `emp-${k}`, 'data-name': p.name, class: p.leftAt || !p.active ? 'off' : '' },
+      h('td', null, h('b', null, p.name), p.isAdmin ? [' ', chip('Admin', 'kind')] : null), h('td', null, p.id), h('td', { class: 'wrap' }, path[0] || '-'), h('td', { class: 'wrap' }, path.slice(1).join(' › ') || '-'),
+      h('td', null, p.supervisorName || '—'), h('td', { class: 'num' }, String(p.openWork)), h('td', { class: 'num' }, String(p.reports)), h('td', null, state), h('td', null, toggle));
+    const cell = h('td', { colspan: '9' });
+    formRow.append(cell);
+    if (p.leftAt) { put(cell, h('p', { class: 'mute small' }, `ลาออกเมื่อ ${fmtTime(p.leftAt)} งานที่ยังไม่เสร็จถูกโอนให้หัวหน้างานในตอนนั้น ประวัติเดิมยังอยู่ครบ`)); return [row, formRow]; }
     const to = orgPicker(orgs, p.orgUnitId, k);
     const boss = supervisorSelect(people, p.supervisorId, p.id, k);
-    return put(box,
-      h('h4', null, 'โอนย้ายฝ่าย/แผนก หรือหัวหน้างาน'), to.el, h('label', null, 'หัวหน้างาน', boss),
+    put(cell,
+      h('h4', null, `โอนย้ายฝ่าย/แผนก หรือหัวหน้างานของ ${p.name}`), to.el, h('label', null, 'หัวหน้างาน', boss),
       h('div', { class: 'row btns' },
         h('button', { type: 'button', tid: `move-${k}`, onclick: () => adminAct(() => api(`admin/people/${k}/move`, { orgUnitId: to.value(), supervisorId: boss.value || null }), `บันทึกการย้ายของ ${p.name} แล้ว`) }, 'บันทึกการย้าย'),
         confirmButton('พนักงานลาออก', `ยืนยัน: ${p.name} ลาออก และโอนงานค้าง ${p.openWork} งานให้ ${p.supervisorName || 'หัวหน้างาน'}`, `resign-${k}`, 'danger',
@@ -851,10 +860,14 @@ async function viewAdmin() {
           : h('button', { type: 'button', class: 'ghost', tid: `emp-on-${k}`, onclick: () => adminAct(() => api(`admin/people/${k}/activate`, {}), `เปิดใช้งาน ${p.name} แล้ว`) }, 'เปิดใช้งาน'),
         confirmButton('ลบ', `ยืนยันลบ ${p.name}`, `emp-del-${k}`, 'ghost', () => adminAct(() => api(`admin/people/${k}/delete`, {}), `ลบ ${p.name} แล้ว`))),
       h('p', { class: 'mute small' }, 'ลาออก = ปิดบัญชีถาวร งานที่ยังไม่เสร็จและลูกทีมย้ายไปหาหัวหน้างานทันที · ปิดใช้งานชั่วคราว = งานยังอยู่กับคนเดิม · ลบ = ใช้ได้เฉพาะรายชื่อที่เพิ่มผิดและยังไม่มีงานหรือประวัติ'));
+    return [row, formRow];
   };
-  const list = h('div', { tid: 'emp-list' }, people.map(personCard));
+  const list = h('tbody', { tid: 'emp-list' });
+  put(list, people.map(personRows));
+  const table = h('div', { class: 'tablewrap' }, h('table', { class: 'grid-table', tid: 'emp-table' },
+    h('thead', null, h('tr', null, ['ชื่อ', 'รหัส', 'บริษัท', 'ฝ่าย/แผนก', 'หัวหน้างาน', 'งานค้าง', 'ลูกทีม', 'สถานะ', ''].map((c) => h('th', { scope: 'col' }, c)))), list));
   const q = h('input', { type: 'search', value: A.q, placeholder: 'ค้นหาชื่อพนักงาน', tid: 'emp-q', 'aria-label': 'ค้นหาชื่อพนักงาน' });
-  const filter = () => { A.q = q.value; const s = q.value.trim().toLowerCase(); for (const el of list.children) el.hidden = !!s && !el.dataset.name.toLowerCase().includes(s); };
+  const filter = () => { A.q = q.value; const s = q.value.trim().toLowerCase(); for (const el of list.children) { if (el.dataset.name != null) { el.hidden = !!s && !el.dataset.name.toLowerCase().includes(s); if (el.hidden) el.nextElementSibling.hidden = true; } } };
   q.addEventListener('input', filter);
   filter();
   mount(
@@ -862,7 +875,7 @@ async function viewAdmin() {
       h('p', { class: 'mute small' }, 'ระบบนี้เป็นเดโม ใช้ชื่อสมมติเท่านั้น ห้ามกรอกข้อมูลพนักงานจริง'),
       h('label', null, 'ชื่อพนักงาน', name), where.el, h('label', null, 'หัวหน้างาน', sup),
       h('div', { class: 'row btns' }, h('button', { type: 'button', tid: 'emp-add', onclick: () => adminAct(async () => { const r = await api('admin/people', { name: name.value, orgUnitId: where.value(), supervisorId: sup.value || null }); A.name = ''; A.open = r.id; return r; }, (r) => `เพิ่มพนักงานแล้ว (${r.id})`) }, 'เพิ่มพนักงาน'))),
-    h('section', { class: 'card', tid: 'admin-people' }, h('h2', null, `พนักงาน (${people.filter((p) => !p.leftAt).length} คน · ลาออกแล้ว ${people.filter((p) => p.leftAt).length})`), q, list),
+    h('section', { class: 'card', tid: 'admin-people' }, h('h2', null, `พนักงาน (${people.filter((p) => !p.leftAt).length} คน · ลาออกแล้ว ${people.filter((p) => p.leftAt).length})`), q, table),
     h('section', { class: 'card', tid: 'admin-orgs' }, h('h2', null, 'บริษัทและฝ่าย/แผนก'),
       h('p', { class: 'mute small' }, 'ปิดใช้งาน = เลือกไม่ได้อีกในการเพิ่มหรือย้ายพนักงาน ข้อมูลเดิมยังอยู่ · ลบได้เฉพาะที่ยังไม่มีพนักงาน ฝ่ายย่อย งาน หรือการประชุมอ้างถึง'),
       tree(null, 0)),
@@ -894,14 +907,25 @@ async function doRender() {
 // People can be added, closed or moved while the page is open, so the "acting as" list is rebuilt from the server.
 async function loadRef() {
   S.ref = await api('ref');
-  const saved = S.actor || store.get('mai1.actor');
+  const saved = S.locked || S.actor || store.get('mai1.actor');
   S.actor = S.ref.people.some((p) => p.id === saved) ? saved : S.ref.people[0].id;
   document.getElementById('actor').replaceChildren(...S.ref.people.map((p) => opt(p.id, personLabel(p), p.id === S.actor)));
 }
 
 async function boot() {
+  const status = await api('status');
+  S.locked = status.signedInAs || null;
   await loadRef();
-  const live = (await api('status')).liveProvider;
+  if (S.locked) {
+    // Signed in as one person: show who, and take the role switcher away.
+    document.getElementById('actor').hidden = true;
+    document.getElementById('actor-label').textContent = 'เข้าใช้ในชื่อ';
+    const me = S.ref.people.find((x) => x.id === S.locked);
+    const who = document.getElementById('actor-name');
+    who.textContent = me ? `${me.name} · ${me.id} · ${me.orgName}` : S.locked;
+    who.hidden = false;
+  }
+  const live = status.liveProvider;
   document.getElementById('mode-badge').textContent = live.enabled ? `ตัวสกัด AI จริง: ${live.model}` : 'ออฟไลน์ · ตัวสกัด AI ปิด (ใช้ผลตัวอย่างสำเร็จรูป)';
   const sel = document.getElementById('actor');
   sel.addEventListener('change', async () => {
