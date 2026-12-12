@@ -154,6 +154,8 @@ export function addDemoPeople(db) {
       if (add.length) setAliases.run(JSON.stringify([...cur, ...add]), id);
     }
     addDirectory(db);
+    // Demo people only have a short name, so it doubles as the nickname.
+    for (const p of db.prepare('SELECT id, display_name FROM person WHERE nickname IS NULL').all()) db.prepare('UPDATE person SET nickname = ? WHERE id = ?').run(p.display_name.replace(/^คุณ/, ''), p.id);
   });
 }
 

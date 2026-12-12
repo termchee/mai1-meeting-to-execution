@@ -34,12 +34,14 @@ test('ADM-03 add company, department and employee; duplicates, bad names and clo
   const dep = admin.addOrg(db, 'U-ADMIN', { name: 'แผนกคลังสินค้า', parentId: co }).id;
   assert.equal(caught(() => admin.addOrg(db, 'U-ADMIN', { name: 'แผนกคลังสินค้า', parentId: co }))?.code, 'duplicate');
   assert.equal(caught(() => admin.addOrg(db, 'U-ADMIN', { name: '   ' }))?.code, 'bad_name');
-  const id = admin.addPerson(db, 'U-ADMIN', { name: 'คุณสมมติ', orgUnitId: dep, supervisorId: 'U-MGR' }).id;
+  const id = admin.addPerson(db, 'U-ADMIN', { name: 'สมมติ ทดสอบ', nickname: 'มุติ', orgUnitId: dep, supervisorId: 'U-MGR' }).id;
   assert.deepEqual([person(db, id).org_unit_id, person(db, id).supervisor_id, person(db, id).active], [dep, 'U-MGR', 1]);
   assert.ok(views.refData(db).people.some((p) => p.id === id && p.supervisorId === 'U-MGR'));
+  assert.equal(caught(() => admin.addPerson(db, 'U-ADMIN', { name: 'อีกคน', nickname: 'มุติ', orgUnitId: dep }))?.code, 'duplicate_nickname');
+  assert.equal(caught(() => admin.addPerson(db, 'U-ADMIN', { name: 'อีกคน', orgUnitId: dep }))?.code, 'bad_nickname');
   admin.setOrgActive(db, 'U-ADMIN', dep, false);
-  assert.equal(caught(() => admin.addPerson(db, 'U-ADMIN', { name: 'คุณสอง', orgUnitId: dep }))?.code, 'org_inactive');
-  assert.equal(caught(() => admin.addPerson(db, 'U-ADMIN', { name: 'คุณสอง', orgUnitId: 'O-NOPE' }))?.code, 'bad_org');
+  assert.equal(caught(() => admin.addPerson(db, 'U-ADMIN', { name: 'คุณสอง', nickname: 'สอง', orgUnitId: dep }))?.code, 'org_inactive');
+  assert.equal(caught(() => admin.addPerson(db, 'U-ADMIN', { name: 'คุณสอง', nickname: 'สอง', orgUnitId: 'O-NOPE' }))?.code, 'bad_org');
   assert.equal(caught(() => admin.deleteOrg(db, 'U-ADMIN', dep))?.code, 'in_use');
   assert.equal(caught(() => admin.deleteOrg(db, 'U-ADMIN', 'O-PROD'))?.code, 'in_use');
   admin.deletePerson(db, 'U-ADMIN', id);
@@ -79,6 +81,15 @@ test('ADM-05 resignation: unfinished work and the team go to the supervisor, mar
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_event WHERE action = 'work_inherit'").get().n, open.length);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM notification WHERE person_id = 'U-MGR' AND kind = 'work_inherited'").get().n, 1);
   assert.equal(caught(() => admin.resignPerson(db, 'U-ADMIN', 'U-ART'))?.code, 'already_left');
+  // Undo: unfinished work and the team come back; what the supervisor finished meanwhile stays with the supervisor.
+  db.prepare("UPDATE work_item SET status = 'done' WHERE id = ?").run(open[0].id);
+  const u = admin.unresignPerson(db, 'U-ADMIN', 'U-ART');
+  assert.deepEqual([u.workReturned, u.workKept, u.teamReturned], [open.length - 1, 1, 1]);
+  assert.deepEqual([work(db, open[0].id).owner_id, work(db, open[0].id).inherited_from], ['U-MGR', 'U-ART']);
+  for (const w of open.slice(1)) assert.deepEqual([work(db, w.id).owner_id, work(db, w.id).inherited_from, work(db, w.id).version], ['U-ART', null, w.version + 2]);
+  assert.deepEqual([person(db, 'U-ART').active, person(db, 'U-ART').left_at, person(db, 'U-MAY').supervisor_id], [1, null, 'U-ART']);
+  assert.equal(caught(() => admin.unresignPerson(db, 'U-ADMIN', 'U-ART'))?.code, 'not_left');
+  assert.equal(caught(() => admin.unresignPerson(db, 'U-MGR', 'U-ART'))?.status, 403);
 });
 
 test('ADM-06 resignation without an active supervisor is refused and changes nothing; an admin cannot remove themselves', () => {

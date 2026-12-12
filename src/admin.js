@@ -47,7 +47,7 @@ export function overview(db, actorId) {
   }));
   const name = Object.fromEntries(all(db, 'SELECT id, display_name FROM person').map((p) => [p.id, p.display_name]));
   const people = all(db, 'SELECT * FROM person ORDER BY (left_at IS NOT NULL), display_name, id').map((p) => ({
-    id: p.id, name: p.display_name, orgUnitId: p.org_unit_id, supervisorId: p.supervisor_id, supervisorName: name[p.supervisor_id] || null,
+    id: p.id, name: p.display_name, nickname: p.nickname || '', orgUnitId: p.org_unit_id, supervisorId: p.supervisor_id, supervisorName: name[p.supervisor_id] || null,
     active: !!p.active, isAdmin: !!p.is_admin, leftAt: p.left_at,
     openWork: one(db, "SELECT COUNT(*) AS n FROM work_item WHERE owner_id = ? AND status != 'done'", p.id).n,
     reports: one(db, 'SELECT COUNT(*) AS n FROM person WHERE supervisor_id = ? AND left_at IS NULL', p.id).n,
@@ -99,17 +99,20 @@ export function deleteOrg(db, actorId, id) {
   });
 }
 
-export function addPerson(db, actorId, { name, orgUnitId, supervisorId } = {}) {
+export function addPerson(db, actorId, { name, nickname, orgUnitId, supervisorId } = {}) {
   requireAdmin(db, actorId);
   return tx(db, () => {
     const n = cleanName(name, 60);
+    const nick = typeof nickname === 'string' ? nickname.trim().replace(/\s+/g, ' ').replace(/^คุณ/, '') : '';
+    if (!nick || nick.length > 30) throw bad('bad_nickname', 'ต้องระบุชื่อเล่น 1–30 ตัวอักษร');
+    if (one(db, 'SELECT 1 AS x FROM person WHERE lower(nickname) = lower(?) AND left_at IS NULL', nick)) throw bad('duplicate_nickname', `มีพนักงานที่ใช้ชื่อเล่น “${nick}” อยู่แล้ว ใช้ชื่อเล่นที่ไม่ซ้ำ เช่น เติมตัวย่อฝ่าย`, 409);
     const org = activeOrg(db, orgUnitId);
     const id = nextId(db, 'person', 'EMP', 3);
     const sup = supervisorFor(db, id, supervisorId);
-    const bare = n.replace(/^คุณ/, '');
-    db.prepare('INSERT INTO person (id, display_name, aliases, org_unit_id, supervisor_id) VALUES (?,?,?,?,?)')
-      .run(id, n, JSON.stringify(bare !== n ? [bare] : [`คุณ${n}`]), org.id, sup);
-    audit(db, { actorId, action: 'admin_person_add', entityType: 'person', entityId: id, after: { name: n, org: org.id, supervisor: sup } });
+    // The nickname is what colleagues say in a meeting, so it is also how a transcript names the person.
+    db.prepare('INSERT INTO person (id, display_name, nickname, aliases, org_unit_id, supervisor_id) VALUES (?,?,?,?,?,?)')
+      .run(id, n, nick, JSON.stringify([nick, `คุณ${nick}`].filter((x) => x !== n)), org.id, sup);
+    audit(db, { actorId, action: 'admin_person_add', entityType: 'person', entityId: id, after: { name: n, nickname: nick, org: org.id, supervisor: sup } });
     return { id };
   });
 }
@@ -163,11 +166,41 @@ export function resignPerson(db, actorId, id) {
       db.prepare('UPDATE work_item SET owner_id = ?, inherited_from = ?, version = version + 1, updated_at = ? WHERE id = ?').run(sup.id, p.id, nowIso(), w.id);
       audit(db, { actorId, action: 'work_inherit', entityType: 'work_item', entityId: w.id, before: { owner_id: p.id, version: w.version }, after: { owner_id: sup.id, version: w.version + 1 }, note: `รับต่อจาก ${p.display_name} ที่ลาออก` });
     }
+    const teamIds = all(db, 'SELECT id FROM person WHERE supervisor_id = ?', p.id).map((x) => x.id);
     const team = db.prepare('UPDATE person SET supervisor_id = ? WHERE supervisor_id = ?').run(sup.id, p.id).changes;
     db.prepare('UPDATE person SET active = 0, left_at = ? WHERE id = ?').run(nowIso(), p.id);
-    audit(db, { actorId, action: 'admin_person_resign', entityType: 'person', entityId: p.id, after: { workMoved: open.length, teamMoved: team, to: sup.id } });
+    audit(db, { actorId, action: 'admin_person_resign', entityType: 'person', entityId: p.id, after: { workMoved: open.length, teamMoved: team, to: sup.id, team: teamIds } });
     notify(db, sup.id, 'work_inherited', null, `${p.display_name} ลาออก งานที่ยังไม่เสร็จ ${open.length} งาน${team ? ` และลูกทีม ${team} คน` : ''} ย้ายมาอยู่กับคุณ`);
     return { id: p.id, workMoved: open.length, teamMoved: team, toId: sup.id, toName: sup.display_name };
+  });
+}
+
+/**
+ * Undo a resignation. The person is active again and takes back the work that was handed over and is still unfinished;
+ * work the supervisor already finished or passed to someone else stays where it is. Their former team returns too,
+ * unless a member has since been moved elsewhere.
+ */
+export function unresignPerson(db, actorId, id) {
+  requireAdmin(db, actorId);
+  return tx(db, () => {
+    const p = getPerson(db, String(id));
+    if (!p) throw bad('bad_person', 'ไม่พบพนักงานคนนี้', 404);
+    if (!p.left_at) throw bad('not_left', `${p.display_name} ไม่ได้อยู่ในสถานะลาออก`, 409);
+    const last = one(db, "SELECT after FROM audit_event WHERE action = 'admin_person_resign' AND entity_id = ? ORDER BY id DESC LIMIT 1", p.id);
+    const was = last ? JSON.parse(last.after || '{}') : {};
+    const back = all(db, "SELECT id, owner_id, version FROM work_item WHERE inherited_from = ? AND status != 'done' AND owner_id = ?", p.id, was.to ?? p.supervisor_id ?? '');
+    for (const w of back) {
+      db.prepare('UPDATE work_item SET owner_id = ?, inherited_from = NULL, version = version + 1, updated_at = ? WHERE id = ?').run(p.id, nowIso(), w.id);
+      audit(db, { actorId, action: 'work_return_owner', entityType: 'work_item', entityId: w.id, before: { owner_id: w.owner_id, version: w.version }, after: { owner_id: p.id, version: w.version + 1 }, note: `คืนให้ ${p.display_name} หลังยกเลิกการลาออก` });
+    }
+    let team = 0;
+    for (const m of Array.isArray(was.team) ? was.team : []) team += db.prepare('UPDATE person SET supervisor_id = ? WHERE id = ? AND supervisor_id = ? AND left_at IS NULL').run(p.id, String(m), was.to ?? '').changes;
+    db.prepare('UPDATE person SET active = 1, left_at = NULL WHERE id = ?').run(p.id);
+    const kept = one(db, 'SELECT COUNT(*) AS n FROM work_item WHERE inherited_from = ?', p.id).n;
+    audit(db, { actorId, action: 'admin_person_unresign', entityType: 'person', entityId: p.id, after: { workReturned: back.length, workKept: kept, teamReturned: team } });
+    notify(db, p.id, 'work_returned_owner', null, `ยกเลิกการลาออกแล้ว งาน ${back.length} งานกลับมาอยู่กับคุณ`);
+    if (was.to) notify(db, String(was.to), 'work_returned_owner', null, `ยกเลิกการลาออกของ ${p.display_name} แล้ว งาน ${back.length} งานโอนกลับไปให้เจ้าของเดิม`);
+    return { id: p.id, workReturned: back.length, workKept: kept, teamReturned: team };
   });
 }
 

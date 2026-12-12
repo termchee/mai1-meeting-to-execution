@@ -114,6 +114,7 @@ async function api(db, req, url, actorId, live) {
     if (kind === 'people' && !id) return admin.addPerson(db, actorId, body);
     if (kind === 'people' && verb === 'move') return admin.movePerson(db, actorId, id, body);
     if (kind === 'people' && verb === 'resign') return admin.resignPerson(db, actorId, id);
+    if (kind === 'people' && verb === 'unresign') return admin.unresignPerson(db, actorId, id);
     if (kind === 'people' && verb === 'deactivate') return admin.setPersonActive(db, actorId, id, false);
     if (kind === 'people' && verb === 'activate') return admin.setPersonActive(db, actorId, id, true);
     if (kind === 'people' && verb === 'delete') return admin.deletePerson(db, actorId, id);
@@ -205,8 +206,10 @@ export function createServer(db, { liveExtractor = null, accessCode = null } = {
       if (req.method !== 'GET') { res.writeHead(405, SECURITY); return res.end(); }
       return serveStatic(res, url.pathname);
     }
-    // Signing in with an employee ID as the user name fixes the session to that person; any other name keeps the role switcher.
-    const signedIn = req.loginName ? db.prepare('SELECT id FROM person WHERE id = ? AND active = 1').get(req.loginName.toUpperCase())?.id ?? null : null;
+    // Signing in with a nickname (or an internal ID) as the user name fixes the session to that person, as long as
+    // exactly one active person matches; any other name keeps the role switcher.
+    const hits = req.loginName ? db.prepare('SELECT id FROM person WHERE active = 1 AND (id = ? OR lower(nickname) = lower(?))').all(req.loginName.toUpperCase(), req.loginName.replace(/^คุณ/, '')) : [];
+    const signedIn = hits.length === 1 ? hits[0].id : null;
     req.signedIn = signedIn;
     const actorId = signedIn || String(req.headers['x-demo-actor'] || '').slice(0, 40) || null;
     try {

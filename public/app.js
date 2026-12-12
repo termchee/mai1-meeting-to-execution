@@ -18,7 +18,7 @@ const WCLS = { todo: 'hold', in_progress: 'prog', blocked: 'bad', rework: 'warn'
 const WTYPE = { project_task: 'งานโปรเจกต์', ad_hoc: 'งานทั่วไป', routine_occurrence: 'รอบงาน routine' };
 const SOURCE = { transcript: 'จาก transcript', user: 'กำหนดเองโดยคน', user_no_deadline: 'คนยืนยันว่าไม่มีกำหนด', meeting_context: 'จากบริบทการประชุม', exact_id: 'ตรงรหัสในข้อความ' };
 const RESULT_TYPE = { work_item: 'งาน', change_request: 'คำขอเปลี่ยนแปลง', decision: 'ข้อตกลง', idea: 'ไอเดีย', none: 'ไม่มีรายการใหม่' };
-const ACTION = { work_edit: 'แก้รายละเอียดงาน', apply: 'ยืนยันและบันทึก', work_status: 'เปลี่ยนสถานะงาน', comment: 'เขียนความเห็น', edit: 'แก้ไขข้อเสนอ', redirect: 'ส่งต่อ', decide: 'ตัดสินข้อเสนอ', ack: 'ยืนยันว่าตรวจทานแล้ว', refresh: 'โหลดข้อมูลงานล่าสุด', manual_draft: 'สร้างข้อเสนอด้วยมือ', import: 'นำเข้าประชุม', extractor_error: 'AI ทำงานไม่สำเร็จ', reset: 'ล้างข้อมูลเดโม', work_inherit: 'รับงานต่อจากคนที่ลาออก', admin_org_add: 'เพิ่มบริษัท/ฝ่าย', admin_org_deactivate: 'ปิดใช้งานบริษัท/ฝ่าย', admin_org_activate: 'เปิดใช้งานบริษัท/ฝ่าย', admin_org_delete: 'ลบบริษัท/ฝ่าย', admin_person_add: 'เพิ่มพนักงาน', admin_person_move: 'ย้ายฝ่าย/หัวหน้างาน', admin_person_resign: 'บันทึกการลาออก', admin_person_deactivate: 'ปิดใช้งานพนักงาน', admin_person_activate: 'เปิดใช้งานพนักงาน', admin_person_delete: 'ลบพนักงาน' };
+const ACTION = { work_edit: 'แก้รายละเอียดงาน', apply: 'ยืนยันและบันทึก', work_status: 'เปลี่ยนสถานะงาน', comment: 'เขียนความเห็น', edit: 'แก้ไขข้อเสนอ', redirect: 'ส่งต่อ', decide: 'ตัดสินข้อเสนอ', ack: 'ยืนยันว่าตรวจทานแล้ว', refresh: 'โหลดข้อมูลงานล่าสุด', manual_draft: 'สร้างข้อเสนอด้วยมือ', import: 'นำเข้าประชุม', extractor_error: 'AI ทำงานไม่สำเร็จ', reset: 'ล้างข้อมูลเดโม', work_inherit: 'รับงานต่อจากคนที่ลาออก', admin_org_add: 'เพิ่มบริษัท/ฝ่าย', admin_org_deactivate: 'ปิดใช้งานบริษัท/ฝ่าย', admin_org_activate: 'เปิดใช้งานบริษัท/ฝ่าย', admin_org_delete: 'ลบบริษัท/ฝ่าย', admin_person_add: 'เพิ่มพนักงาน', admin_person_move: 'ย้ายฝ่าย/หัวหน้างาน', admin_person_resign: 'บันทึกการลาออก', admin_person_unresign: 'ยกเลิกการลาออก', work_return_owner: 'คืนงานให้เจ้าของเดิม', admin_person_deactivate: 'ปิดใช้งานพนักงาน', admin_person_activate: 'เปิดใช้งานพนักงาน', admin_person_delete: 'ลบพนักงาน' };
 const RESULT = { ok: 'สำเร็จ', forbidden: 'ไม่มีสิทธิ์', conflict: 'ข้อมูลเปลี่ยนไปแล้ว', error: 'ผิดพลาด', replayed: 'บันทึกไปแล้ว' };
 const ENTITY = { work_item: 'งาน', change_request: 'คำขอเปลี่ยนแปลง', decision: 'ข้อตกลง', idea: 'ไอเดีย', proposal: 'ข้อเสนอ', meeting: 'การประชุม' };
 const FIELD = { owner: 'ผู้รับผิดชอบงาน', due: 'วันส่ง', scope: 'ขอบเขต', period: 'รอบ', proposedTarget: 'เป้าที่เสนอ', proposedChange: 'สิ่งที่เสนอเปลี่ยน', value: 'ค่า', unit: 'หน่วย', version: 'เวอร์ชัน', activeVersion: 'เวอร์ชันที่ใช้อยู่', active_version: 'เวอร์ชันที่ใช้อยู่', baseVersion: 'เวอร์ชันอ้างอิง', state: 'สถานะข้อเสนอ', reviewer: 'ผู้จ่ายงาน', role: 'บทบาทผู้ตรวจ', proposed: 'สิ่งที่เสนอ', type: 'ชนิดงาน', no_deadline: 'ไม่มีกำหนดส่ง', noDeadline: 'ไม่มีกำหนดส่ง', project_id: 'โปรเจกต์', projectId: 'โปรเจกต์', org_unit_id: 'หน่วยงาน', orgUnitId: 'หน่วยงาน', scopeId: 'ขอบเขต', scopeType: 'ชนิดขอบเขต', target: 'เป้า', status: 'สถานะ', due_date: 'วันส่ง', dueDate: 'วันส่ง', owner_id: 'ผู้รับผิดชอบงาน', ownerId: 'ผู้รับผิดชอบงาน', title: 'ชื่อ', text: 'ข้อความ', reviewer_id: 'ผู้จ่ายงาน', kind: 'ประเภท' };
@@ -701,7 +701,7 @@ async function viewHome() {
       d.team.every((m) => !m.work.length) ? h('p', { class: 'mute small' }, 'ลูกทีมทุกคนไม่มีงานค้าง') : null,
       d.team.some((m) => m.work.length) && d.team.some((m) => !m.work.length) ? h('p', { class: 'mute small', tid: 'team-idle' }, `ไม่มีงานค้าง ${d.team.filter((m) => !m.work.length).length} คน: ${d.team.filter((m) => !m.work.length).map((m) => m.name).join(', ')}`) : null,
       d.team.filter((m) => m.work.length).map((m) => h('details', { class: 'fold', tid: `team-${m.id}` },
-        h('summary', null, `${m.name} (${m.id}) · งานค้าง ${m.work.length}${m.work.some((w) => w.overdue) ? ` · เกินกำหนด ${m.work.filter((w) => w.overdue).length}` : ''}`),
+        h('summary', null, `${m.name} · งานค้าง ${m.work.length}${m.work.some((w) => w.overdue) ? ` · เกินกำหนด ${m.work.filter((w) => w.overdue).length}` : ''}`),
         m.work.length ? m.work.map((w) => workRow(w, { mine: true })) : h('p', { class: 'mute small' }, 'ไม่มีงานค้าง')))) : null,
     h('section', { class: 'card', tid: 'home-work' }, h('h2', null, 'งานของฉันที่ยังไม่เสร็จ'),
       d.work.length ? groups.filter(([, list]) => list.length).map(([label, list, cls]) => h('div', { class: 'ugroup', tid: `home-group-${cls}` }, h('h4', { class: cls }, `${label} (${list.length})`), list.map((w) => workRow(w, { mine: true }))))
@@ -809,7 +809,7 @@ function orgPicker(orgs, current, k) {
 }
 function supervisorSelect(people, current, selfId, k) {
   return h('select', { tid: `sup-${k}`, 'aria-label': 'หัวหน้างาน' }, opt('', '— ยังไม่มีหัวหน้างาน —', !current),
-    people.filter((p) => p.active && !p.leftAt && p.id !== selfId).map((p) => opt(p.id, `${p.name} · ${p.id}`, p.id === current)));
+    people.filter((p) => p.active && !p.leftAt && p.id !== selfId).map((p) => opt(p.id, `${p.name} (${p.nickname})`, p.id === current)));
 }
 /** A second click within the same card is needed, so nothing irreversible happens on one tap. */
 function confirmButton(label, sure, tid, cls, run) {
@@ -822,7 +822,8 @@ async function viewAdmin() {
   const d = await api('admin');
   const { orgs, people } = d;
   const pick = A.pick && orgById(orgs, A.pick) ? A.pick : orgs.find((o) => !o.parentId && o.active)?.id;
-  const name = h('input', { type: 'text', maxlength: '60', value: A.name, placeholder: 'เช่น คุณสมชาย', tid: 'emp-name', oninput: () => { A.name = name.value; } });
+  const name = h('input', { type: 'text', maxlength: '60', value: A.name, placeholder: 'เช่น สมชาย ใจดี', tid: 'emp-name', oninput: () => { A.name = name.value; } });
+  const nick = h('input', { type: 'text', maxlength: '30', value: A.nick || '', placeholder: 'เช่น ชาย', tid: 'emp-nick', oninput: () => { A.nick = nick.value; } });
   const where = orgPicker(orgs, pick, 'new');
   const sup = supervisorSelect(people, null, null, 'new');
   const orgLine = (o, depth) => h('div', { class: `item d${Math.min(depth, 3)}${o.active ? '' : ' off'}`, tid: `org-${o.id}` },
@@ -842,12 +843,15 @@ async function viewAdmin() {
       for (const r of list.querySelectorAll('tr.formrow')) r.hidden = r !== formRow || A.open !== k;
       for (const b of list.querySelectorAll('[aria-expanded]')) b.setAttribute('aria-expanded', String(b === toggle && A.open === k));
     } }, p.leftAt ? 'ดู' : 'จัดการ');
-    const row = h('tr', { tid: `emp-${k}`, 'data-name': p.name, class: p.leftAt || !p.active ? 'off' : '' },
-      h('td', null, h('b', null, p.name), p.isAdmin ? [' ', chip('Admin', 'kind')] : null), h('td', null, p.id), h('td', { class: 'wrap' }, path[0] || '-'), h('td', { class: 'wrap' }, path.slice(1).join(' › ') || '-'),
+    const row = h('tr', { tid: `emp-${k}`, 'data-name': `${p.name} ${p.nickname}`, class: p.leftAt || !p.active ? 'off' : '' },
+      h('td', null, h('b', null, p.name), p.isAdmin ? [' ', chip('Admin', 'kind')] : null), h('td', null, p.nickname || '—'), h('td', { class: 'wrap' }, path[0] || '-'), h('td', { class: 'wrap' }, path.slice(1).join(' › ') || '-'),
       h('td', null, p.supervisorName || '—'), h('td', { class: 'num' }, String(p.openWork)), h('td', { class: 'num' }, String(p.reports)), h('td', null, state), h('td', null, toggle));
     const cell = h('td', { colspan: '9' });
     formRow.append(cell);
-    if (p.leftAt) { put(cell, h('p', { class: 'mute small' }, `ลาออกเมื่อ ${fmtTime(p.leftAt)} งานที่ยังไม่เสร็จถูกโอนให้หัวหน้างานในตอนนั้น ประวัติเดิมยังอยู่ครบ`)); return [row, formRow]; }
+    if (p.leftAt) { put(cell, h('p', { class: 'mute small' }, `ลาออกเมื่อ ${fmtTime(p.leftAt)} งานที่ยังไม่เสร็จถูกโอนให้หัวหน้างานในตอนนั้น ประวัติเดิมยังอยู่ครบ`),
+      h('div', { class: 'row btns' }, confirmButton('ยกเลิกการลาออก', `ยืนยัน: ${p.name} กลับมาทำงาน และโอนงานที่ยังไม่เสร็จกลับ`, `unresign-${k}`, 'ghost',
+        () => adminAct(() => api(`admin/people/${k}/unresign`, {}), (r) => `ยกเลิกการลาออกของ ${p.name} แล้ว · โอนงานกลับ ${r.workReturned} งาน${r.teamReturned ? ` และลูกทีม ${r.teamReturned} คน` : ''}${r.workKept ? ` · ${r.workKept} งานที่ปิดไปแล้วหรือส่งต่อให้คนอื่นแล้ว คงอยู่ที่เดิม` : ''}`))),
+      h('p', { class: 'mute small' }, 'งานที่หัวหน้าทำเสร็จไปแล้ว หรือส่งต่อให้คนอื่นแล้ว จะไม่ถูกโอนกลับ')); return [row, formRow]; }
     const to = orgPicker(orgs, p.orgUnitId, k);
     const boss = supervisorSelect(people, p.supervisorId, p.id, k);
     put(cell,
@@ -865,16 +869,16 @@ async function viewAdmin() {
   const list = h('tbody', { tid: 'emp-list' });
   put(list, people.map(personRows));
   const table = h('div', { class: 'tablewrap' }, h('table', { class: 'grid-table', tid: 'emp-table' },
-    h('thead', null, h('tr', null, ['ชื่อ', 'รหัส', 'บริษัท', 'ฝ่าย/แผนก', 'หัวหน้างาน', 'งานค้าง', 'ลูกทีม', 'สถานะ', ''].map((c) => h('th', { scope: 'col' }, c)))), list));
-  const q = h('input', { type: 'search', value: A.q, placeholder: 'ค้นหาชื่อพนักงาน', tid: 'emp-q', 'aria-label': 'ค้นหาชื่อพนักงาน' });
+    h('thead', null, h('tr', null, ['ชื่อ-นามสกุล', 'ชื่อเล่น', 'บริษัท', 'ฝ่าย/แผนก', 'หัวหน้างาน', 'งานค้าง', 'ลูกทีม', 'สถานะ', ''].map((c) => h('th', { scope: 'col' }, c)))), list));
+  const q = h('input', { type: 'search', value: A.q, placeholder: 'ค้นหาชื่อหรือชื่อเล่น', tid: 'emp-q', 'aria-label': 'ค้นหาชื่อหรือชื่อเล่น' });
   const filter = () => { A.q = q.value; const s = q.value.trim().toLowerCase(); for (const el of list.children) { if (el.dataset.name != null) { el.hidden = !!s && !el.dataset.name.toLowerCase().includes(s); if (el.hidden) el.nextElementSibling.hidden = true; } } };
   q.addEventListener('input', filter);
   filter();
   mount(
     h('section', { class: 'card', tid: 'admin-add' }, h('h2', null, 'เพิ่มพนักงาน'),
       h('p', { class: 'mute small' }, 'ระบบนี้เป็นเดโม ใช้ชื่อสมมติเท่านั้น ห้ามกรอกข้อมูลพนักงานจริง'),
-      h('label', null, 'ชื่อพนักงาน', name), where.el, h('label', null, 'หัวหน้างาน', sup),
-      h('div', { class: 'row btns' }, h('button', { type: 'button', tid: 'emp-add', onclick: () => adminAct(async () => { const r = await api('admin/people', { name: name.value, orgUnitId: where.value(), supervisorId: sup.value || null }); A.name = ''; A.open = r.id; return r; }, (r) => `เพิ่มพนักงานแล้ว (${r.id})`) }, 'เพิ่มพนักงาน'))),
+      h('div', { class: 'grid' }, h('label', null, 'ชื่อ-นามสกุล', name), h('label', null, 'ชื่อเล่น (ใช้เรียกในที่ประชุม และใช้ login)', nick)), where.el, h('label', null, 'หัวหน้างาน', sup),
+      h('div', { class: 'row btns' }, h('button', { type: 'button', tid: 'emp-add', onclick: () => adminAct(async () => { const r = await api('admin/people', { name: name.value, nickname: nick.value, orgUnitId: where.value(), supervisorId: sup.value || null }); A.name = ''; A.nick = ''; A.open = r.id; return r; }, 'เพิ่มพนักงานแล้ว') }, 'เพิ่มพนักงาน'))),
     h('section', { class: 'card', tid: 'admin-people' }, h('h2', null, `พนักงาน (${people.filter((p) => !p.leftAt).length} คน · ลาออกแล้ว ${people.filter((p) => p.leftAt).length})`), q, table),
     h('section', { class: 'card', tid: 'admin-orgs' }, h('h2', null, 'บริษัทและฝ่าย/แผนก'),
       h('p', { class: 'mute small' }, 'ปิดใช้งาน = เลือกไม่ได้อีกในการเพิ่มหรือย้ายพนักงาน ข้อมูลเดิมยังอยู่ · ลบได้เฉพาะที่ยังไม่มีพนักงาน ฝ่ายย่อย งาน หรือการประชุมอ้างถึง'),
@@ -922,7 +926,7 @@ async function boot() {
     document.getElementById('actor-label').textContent = 'เข้าใช้ในชื่อ';
     const me = S.ref.people.find((x) => x.id === S.locked);
     const who = document.getElementById('actor-name');
-    who.textContent = me ? `${me.name} · ${me.id} · ${me.orgName}` : S.locked;
+    who.textContent = me ? `${me.name} · ${me.orgName}` : S.locked;
     who.hidden = false;
   }
   const live = status.liveProvider;

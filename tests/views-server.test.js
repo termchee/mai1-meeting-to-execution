@@ -167,6 +167,8 @@ test('hosted mode: every request needs the access code; health probe reveals not
     const as = (user, extra = {}) => ({ Authorization: 'Basic ' + Buffer.from(`${user}:${code}`).toString('base64'), ...extra });
     assert.equal((await (await fetch(base + '/api/status', { headers: as('u-mgr') })).json()).signedInAs, 'U-MGR');
     assert.equal((await (await fetch(base + '/api/status', { headers: basic(code) })).json()).signedInAs, null);
+    assert.equal((await (await fetch(base + '/api/status', { headers: as('มานะ') })).json()).signedInAs, 'U-MGR');
+    assert.equal((await (await fetch(base + '/api/status', { headers: as('อาร์ต') })).json()).signedInAs, null);
     assert.equal((await fetch(base + '/api/admin', { headers: as('U-MGR', { 'X-Demo-Actor': 'U-ADMIN' }) })).status, 403);
     assert.equal((await fetch(base + '/api/admin', { headers: as('U-ADMIN', { 'X-Demo-Actor': 'U-MGR' }) })).status, 200);
     for (let i = 0; i < 30; i++) await fetch(base + '/', { headers: basic('guess' + i) });

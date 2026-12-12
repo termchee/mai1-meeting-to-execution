@@ -135,6 +135,10 @@ ALTER TABLE org_unit ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
 ALTER TABLE work_item ADD COLUMN inherited_from TEXT;
 `,
   },
+  {
+    id: 4,
+    sql: 'ALTER TABLE person ADD COLUMN nickname TEXT;',
+  },
 ];
 
 export function openDb(path = process.env.MAI1_DB || DEFAULT_DB_PATH) {

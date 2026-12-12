@@ -575,6 +575,7 @@ async function desktop(browser) {
   await click(page, 'add-dep-save-new');
   check('ADM', 'เพิ่มบริษัทและฝ่าย/แผนกจากปุ่ม + ใน dropdown แล้วถูกเลือกให้ทันที', coPicked === 'บริษัททดสอบ สอง' && (await page.locator(`${t('dep-new')} option:checked`).textContent()) === 'แผนกคลังทดสอบ', coPicked);
   await page.fill(t('emp-name'), 'คุณทดสอบ ระบบ');
+  await page.fill(t('emp-nick'), 'เทสต์');
   await page.selectOption(t('sup-new'), 'U-MGR');
   await click(page, 'emp-add');
   const added = (await apiGet(page, 'ref')).people.find((p) => p.name === 'คุณทดสอบ ระบบ');
@@ -596,6 +597,12 @@ async function desktop(browser) {
   const afterWork = (await apiGet(page, 'work')).filter((w) => artOpen.includes(w.id));
   check('ADM', 'ลาออกแล้ว: งานค้างทุกงานย้ายไปหัวหน้า พร้อมป้ายว่าเป็นงานของคนที่ลาออก และเลือกคนนั้นเป็นผู้ใช้ไม่ได้อีก', artOpen.length > 0 && afterWork.every((w) => w.ownerId === 'U-MGR' && w.inheritedFromId === 'U-ART')
     && !(await apiGet(page, 'ref')).people.some((p) => p.id === 'U-ART') && /ลาออกแล้ว/.test(await text(page, 'emp-U-ART')), `${artOpen.length} งาน`);
+  await page.click(t('unresign-U-ART'));
+  await click(page, 'unresign-U-ART-yes');
+  const backWork = (await apiGet(page, 'work')).filter((w) => artOpen.includes(w.id));
+  check('ADM', 'ยกเลิกการลาออก: พนักงานกลับมาใช้งานได้ และงานที่ยังไม่เสร็จโอนกลับพร้อมเอาป้ายออก', backWork.every((w) => w.ownerId === 'U-ART' && !w.inheritedFromId) && (await apiGet(page, 'ref')).people.some((p) => p.id === 'U-ART'));
+  await page.click(t('resign-U-ART'));
+  await click(page, 'resign-U-ART-yes');
   await setActor(page, 'U-MGR');
   await nav(page, 'home');
   check('ADM', 'หัวหน้าเห็นงานที่รับต่อพร้อมป้าย “งานของพนักงานที่ลาออก” และเห็นงานของลูกทีม', (await count(page, `${t('home-work')} ${t('inherited-chip')}`)) === artOpen.length && (await count(page, t('home-team'))) === 1 && /งานของพนักงานที่ลาออก: /.test(await text(page, 'inherited-chip')));
