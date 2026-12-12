@@ -125,6 +125,16 @@ CREATE TABLE notification (
   work_item_id TEXT, text TEXT NOT NULL, created_at TEXT NOT NULL, read_at TEXT);
 `,
   },
+  {
+    id: 3,
+    sql: `
+ALTER TABLE person ADD COLUMN supervisor_id TEXT;
+ALTER TABLE person ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE person ADD COLUMN left_at TEXT;
+ALTER TABLE org_unit ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE work_item ADD COLUMN inherited_from TEXT;
+`,
+  },
 ];
 
 export function openDb(path = process.env.MAI1_DB || DEFAULT_DB_PATH) {

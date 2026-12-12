@@ -14,7 +14,7 @@ import { caught, count, freshDb, importFixture, paste, prop, work } from './help
 
 test('AT-01 clean start: seed loads, everything offline, demo marker present', () => {
   const db = freshDb();
-  assert.equal(count(db, 'person'), 38);
+  assert.equal(count(db, 'person'), 39);
   assert.equal(count(db, 'work_item'), 6);
   assert.equal(db.prepare("SELECT value FROM demo_meta WHERE key='database_kind'").get().value, 'demo-sandbox');
   const s = integrationStatus();

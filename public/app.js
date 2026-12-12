@@ -18,7 +18,7 @@ const WCLS = { todo: 'hold', in_progress: 'prog', blocked: 'bad', rework: 'warn'
 const WTYPE = { project_task: 'งานโปรเจกต์', ad_hoc: 'งานทั่วไป', routine_occurrence: 'รอบงาน routine' };
 const SOURCE = { transcript: 'จาก transcript', user: 'กำหนดเองโดยคน', user_no_deadline: 'คนยืนยันว่าไม่มีกำหนด', meeting_context: 'จากบริบทการประชุม', exact_id: 'ตรงรหัสในข้อความ' };
 const RESULT_TYPE = { work_item: 'งาน', change_request: 'คำขอเปลี่ยนแปลง', decision: 'ข้อตกลง', idea: 'ไอเดีย', none: 'ไม่มีรายการใหม่' };
-const ACTION = { work_edit: 'แก้รายละเอียดงาน', apply: 'ยืนยันและบันทึก', work_status: 'เปลี่ยนสถานะงาน', comment: 'เขียนความเห็น', edit: 'แก้ไขข้อเสนอ', redirect: 'ส่งต่อ', decide: 'ตัดสินข้อเสนอ', ack: 'ยืนยันว่าตรวจทานแล้ว', refresh: 'โหลดข้อมูลงานล่าสุด', manual_draft: 'สร้างข้อเสนอด้วยมือ', import: 'นำเข้าประชุม', extractor_error: 'AI ทำงานไม่สำเร็จ', reset: 'ล้างข้อมูลเดโม' };
+const ACTION = { work_edit: 'แก้รายละเอียดงาน', apply: 'ยืนยันและบันทึก', work_status: 'เปลี่ยนสถานะงาน', comment: 'เขียนความเห็น', edit: 'แก้ไขข้อเสนอ', redirect: 'ส่งต่อ', decide: 'ตัดสินข้อเสนอ', ack: 'ยืนยันว่าตรวจทานแล้ว', refresh: 'โหลดข้อมูลงานล่าสุด', manual_draft: 'สร้างข้อเสนอด้วยมือ', import: 'นำเข้าประชุม', extractor_error: 'AI ทำงานไม่สำเร็จ', reset: 'ล้างข้อมูลเดโม', work_inherit: 'รับงานต่อจากคนที่ลาออก', admin_org_add: 'เพิ่มบริษัท/ฝ่าย', admin_org_deactivate: 'ปิดใช้งานบริษัท/ฝ่าย', admin_org_activate: 'เปิดใช้งานบริษัท/ฝ่าย', admin_org_delete: 'ลบบริษัท/ฝ่าย', admin_person_add: 'เพิ่มพนักงาน', admin_person_move: 'ย้ายฝ่าย/หัวหน้างาน', admin_person_resign: 'บันทึกการลาออก', admin_person_deactivate: 'ปิดใช้งานพนักงาน', admin_person_activate: 'เปิดใช้งานพนักงาน', admin_person_delete: 'ลบพนักงาน' };
 const RESULT = { ok: 'สำเร็จ', forbidden: 'ไม่มีสิทธิ์', conflict: 'ข้อมูลเปลี่ยนไปแล้ว', error: 'ผิดพลาด', replayed: 'บันทึกไปแล้ว' };
 const ENTITY = { work_item: 'งาน', change_request: 'คำขอเปลี่ยนแปลง', decision: 'ข้อตกลง', idea: 'ไอเดีย', proposal: 'ข้อเสนอ', meeting: 'การประชุม' };
 const FIELD = { owner: 'ผู้รับผิดชอบงาน', due: 'วันส่ง', scope: 'ขอบเขต', period: 'รอบ', proposedTarget: 'เป้าที่เสนอ', proposedChange: 'สิ่งที่เสนอเปลี่ยน', value: 'ค่า', unit: 'หน่วย', version: 'เวอร์ชัน', activeVersion: 'เวอร์ชันที่ใช้อยู่', active_version: 'เวอร์ชันที่ใช้อยู่', baseVersion: 'เวอร์ชันอ้างอิง', state: 'สถานะข้อเสนอ', reviewer: 'ผู้จ่ายงาน', role: 'บทบาทผู้ตรวจ', proposed: 'สิ่งที่เสนอ', type: 'ชนิดงาน', no_deadline: 'ไม่มีกำหนดส่ง', noDeadline: 'ไม่มีกำหนดส่ง', project_id: 'โปรเจกต์', projectId: 'โปรเจกต์', org_unit_id: 'หน่วยงาน', orgUnitId: 'หน่วยงาน', scopeId: 'ขอบเขต', scopeType: 'ชนิดขอบเขต', target: 'เป้า', status: 'สถานะ', due_date: 'วันส่ง', dueDate: 'วันส่ง', owner_id: 'ผู้รับผิดชอบงาน', ownerId: 'ผู้รับผิดชอบงาน', title: 'ชื่อ', text: 'ข้อความ', reviewer_id: 'ผู้จ่ายงาน', kind: 'ประเภท' };
@@ -28,7 +28,7 @@ const TERMS = [['Project Approval Authority', 'ผู้อนุมัติโ
 const th = (text) => TERMS.reduce((t, [a, b]) => t.split(a).join(b), String(text ?? ''));
 const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 const CR_STATUS = { approved_not_implemented: 'อนุมัติคำขอแล้ว · ยังไม่มีผลใช้จริง' };
-const TABS = [['home', 'งานของฉัน'], ['import', 'นำเข้าประชุม'], ['inbox', 'ข้อเสนอจากประชุม'], ['queue', 'รอฉันตรวจ'], ['work', 'งาน'], ['context', 'เป้าหมาย & KPI'], ['followup', 'ติดตาม'], ['audit', 'ประวัติ']];
+const TABS = [['home', 'งานของฉัน'], ['import', 'นำเข้าประชุม'], ['inbox', 'ข้อเสนอจากประชุม'], ['queue', 'รอฉันตรวจ'], ['work', 'งาน'], ['context', 'เป้าหมาย & KPI'], ['followup', 'ติดตาม'], ['audit', 'ประวัติ'], ['admin', 'ผู้ดูแลระบบ']];
 
 const main = document.getElementById('main');
 const S = { ref: null, actor: null, inboxFilter: 'all', keys: new Map(), workMode: 'list', calMonth: null };
@@ -527,13 +527,14 @@ function dueChip(w) {
   if (w.dueDate === t) return chip('ส่งวันนี้', 'warn');
   return null;
 }
+const leftChip = (w) => (w.inheritedFromName ? h('span', { class: 'chip warn', tid: 'inherited-chip' }, `งานของพนักงานที่ลาออก: ${w.inheritedFromName}`) : null);
 // Title first, status chips on the line below. `mine` drops the owner, which the page already implies.
 function workRow(w, { mine = false } = {}) {
   const where = w.projectId ? `โปรเจกต์ ${w.projectId}` : w.routineTemplateId ? `งานประจำ ${w.routineTemplateId} รอบ ${w.periodKey}` : `งานทั่วไป ${w.orgName}`;
   const due = w.noDeadline ? 'ไม่มีกำหนดส่ง' : `ส่ง ${fmtDate(w.dueDate)}`;
   return h('div', { class: 'item', tid: `work-${w.id}`, 'data-status': w.status, 'data-due': w.dueDate || '', 'data-owner': w.ownerId, 'data-version': w.version },
     h('div', { class: 'wtitle' }, h('a', { class: 'link', href: `#work/${w.id}` }, h('b', null, w.title))),
-    h('div', { class: 'row' }, chip(w.id), chip(WTYPE[w.type]), chip(WSTATUS[w.status], WCLS[w.status]), dueChip(w)),
+    h('div', { class: 'row' }, chip(w.id), chip(WTYPE[w.type]), chip(WSTATUS[w.status], WCLS[w.status]), dueChip(w), leftChip(w)),
     mine ? h('div', { class: 'mute small' }, `${due} · ${where}${w.delegatorName ? ` · ผู้จ่ายงาน ${w.delegatorName}` : ''}`)
       : h('div', { class: 'mute small who' }, avatar(w.ownerId, w.ownerName), `${w.ownerName} (${w.ownerId}) · ${due} · ${where}${w.delegatorName ? ` · ผู้จ่ายงาน ${w.delegatorName}` : ''} · เวอร์ชัน ${w.version}`),
     w.kpis.length ? h('div', { class: 'row' }, w.kpis.map((k) => chip(`KPI ${k.id} ${k.name} · ${k.link === 'direct' ? 'ลิงก์ตรง' : `สืบทอดจาก${k.via}`}`, k.link === 'direct' ? 'kind' : ''))) : mine ? null : h('div', { class: 'mute small' }, 'ยังไม่มีลิงก์ KPI'));
@@ -695,6 +696,13 @@ async function viewHome() {
         : h('p', { class: 'mute' }, 'ยังไม่มีแจ้งเตือน'),
       h('p', { class: 'mute small' }, 'แจ้งเตือนแสดงในแอปนี้เท่านั้น ไม่มีการส่งอีเมลหรือข้อความถึงใคร')),
     d.toReview.length ? h('section', { class: 'card', tid: 'home-review-list' }, h('h2', null, `งานที่ส่งกลับมาให้ฉันตรวจรับ (${d.toReview.length})`), d.toReview.map((w) => workRow(w))) : null,
+    d.team.length ? h('section', { class: 'card', tid: 'home-team' }, h('h2', null, `งานของลูกทีม (${d.team.length} คน)`),
+      h('p', { class: 'mute small' }, 'คนที่มีคุณเป็นหัวหน้างานโดยตรง และงานที่ยังไม่เสร็จของแต่ละคน'),
+      d.team.every((m) => !m.work.length) ? h('p', { class: 'mute small' }, 'ลูกทีมทุกคนไม่มีงานค้าง') : null,
+      d.team.some((m) => m.work.length) && d.team.some((m) => !m.work.length) ? h('p', { class: 'mute small', tid: 'team-idle' }, `ไม่มีงานค้าง ${d.team.filter((m) => !m.work.length).length} คน: ${d.team.filter((m) => !m.work.length).map((m) => m.name).join(', ')}`) : null,
+      d.team.filter((m) => m.work.length).map((m) => h('details', { class: 'fold', tid: `team-${m.id}` },
+        h('summary', null, `${m.name} (${m.id}) · งานค้าง ${m.work.length}${m.work.some((w) => w.overdue) ? ` · เกินกำหนด ${m.work.filter((w) => w.overdue).length}` : ''}`),
+        m.work.length ? m.work.map((w) => workRow(w, { mine: true })) : h('p', { class: 'mute small' }, 'ไม่มีงานค้าง')))) : null,
     h('section', { class: 'card', tid: 'home-work' }, h('h2', null, 'งานของฉันที่ยังไม่เสร็จ'),
       d.work.length ? groups.filter(([, list]) => list.length).map(([label, list, cls]) => h('div', { class: 'ugroup', tid: `home-group-${cls}` }, h('h4', { class: cls }, `${label} (${list.length})`), list.map((w) => workRow(w, { mine: true }))))
         : h('p', { class: 'mute' }, 'ไม่มีงานค้าง')),
@@ -763,7 +771,105 @@ async function viewAudit(arg) {
     arg ? h('a', { class: 'link', href: '#audit' }, 'ดูทั้งหมด') : null, auditRows(rows)));
 }
 
-const VIEWS = { home: viewHome, import: viewImport, inbox: viewInbox, queue: viewQueue, work: viewWork, context: viewContext, followup: viewFollowup, audit: viewAudit };
+// ---- Admin: companies, departments, employees ----
+const A = { open: null, q: '', name: '', pick: null };
+const orgById = (orgs, id) => orgs.find((o) => o.id === id);
+function orgRoot(orgs, id) {
+  let o = orgById(orgs, id);
+  for (let i = 0; o?.parentId && i < 20; i++) o = orgById(orgs, o.parentId);
+  return o;
+}
+function orgPath(orgs, id) {
+  const names = [];
+  for (let o = orgById(orgs, id), i = 0; o && i < 20; o = orgById(orgs, o.parentId), i++) names.unshift(o.name);
+  return names;
+}
+const adminAct = (fn, ok) => act(async () => { const r = await fn(); await loadRef(); return r; }, ok);
+/** Company and department dropdowns with an inline "add" for each. value() is the department, or the company when none is picked. */
+function orgPicker(orgs, current, k) {
+  const companies = orgs.filter((o) => !o.parentId && (o.active || o.id === orgRoot(orgs, current)?.id));
+  const co = h('select', { tid: `co-${k}`, 'aria-label': 'บริษัท' }, companies.map((o) => opt(o.id, o.name, o.id === orgRoot(orgs, current)?.id)));
+  const dep = h('select', { tid: `dep-${k}`, 'aria-label': 'ฝ่าย/แผนก' });
+  const fill = () => {
+    const list = orgs.filter((o) => o.parentId && orgRoot(orgs, o.id)?.id === co.value && (o.active || o.id === current));
+    dep.replaceChildren(opt('', '— ไม่ระบุฝ่าย/แผนก —', false), ...list.map((o) => opt(o.id, orgPath(orgs, o.id).slice(1).join(' › '), o.id === current)));
+  };
+  co.addEventListener('change', fill);
+  fill();
+  const adder = (label, tid, parent) => {
+    const input = h('input', { type: 'text', maxlength: '80', placeholder: label, tid: `${tid}-name-${k}`, 'aria-label': label });
+    const box = h('div', { class: 'row', hidden: true }, input,
+      h('button', { type: 'button', tid: `${tid}-save-${k}`, onclick: () => adminAct(async () => { const r = await api('admin/orgs', { name: input.value, parentId: parent() }); A.pick = r.id; return r; }, `เพิ่ม “${input.value.trim()}” แล้ว`) }, 'บันทึก'));
+    return [h('button', { type: 'button', class: 'linkbtn', tid: `${tid}-${k}`, onclick: () => { box.hidden = !box.hidden; if (!box.hidden) input.focus(); } }, `+ ${label}`), box];
+  };
+  const el = h('div', { class: 'grid' },
+    h('label', null, 'บริษัท', co, adder('เพิ่มบริษัท', 'add-co', () => null)),
+    h('label', null, 'ฝ่าย/แผนก', dep, adder('เพิ่มฝ่าย/แผนก', 'add-dep', () => dep.value || co.value)));
+  return { el, value: () => dep.value || co.value };
+}
+function supervisorSelect(people, current, selfId, k) {
+  return h('select', { tid: `sup-${k}`, 'aria-label': 'หัวหน้างาน' }, opt('', '— ยังไม่มีหัวหน้างาน —', !current),
+    people.filter((p) => p.active && !p.leftAt && p.id !== selfId).map((p) => opt(p.id, `${p.name} · ${p.id}`, p.id === current)));
+}
+/** A second click within the same card is needed, so nothing irreversible happens on one tap. */
+function confirmButton(label, sure, tid, cls, run) {
+  const go = h('button', { type: 'button', class: 'danger', tid: `${tid}-yes`, hidden: true, onclick: run }, sure);
+  const no = h('button', { type: 'button', class: 'ghost', hidden: true, onclick: () => { go.hidden = no.hidden = true; first.hidden = false; } }, 'ยกเลิก');
+  const first = h('button', { type: 'button', class: cls, tid, onclick: () => { go.hidden = no.hidden = false; first.hidden = true; } }, label);
+  return [first, go, no];
+}
+async function viewAdmin() {
+  const d = await api('admin');
+  const { orgs, people } = d;
+  const pick = A.pick && orgById(orgs, A.pick) ? A.pick : orgs.find((o) => !o.parentId && o.active)?.id;
+  const name = h('input', { type: 'text', maxlength: '60', value: A.name, placeholder: 'เช่น คุณสมชาย', tid: 'emp-name', oninput: () => { A.name = name.value; } });
+  const where = orgPicker(orgs, pick, 'new');
+  const sup = supervisorSelect(people, null, null, 'new');
+  const orgLine = (o, depth) => h('div', { class: `item d${Math.min(depth, 3)}${o.active ? '' : ' off'}`, tid: `org-${o.id}` },
+    h('div', { class: 'row' }, h('b', null, o.name), chip(depth ? 'ฝ่าย/แผนก' : 'บริษัท', depth ? '' : 'kind'), chip(`พนักงาน ${o.people}`), o.active ? null : chip('ปิดใช้งาน', 'hold')),
+    h('div', { class: 'row btns' },
+      o.active ? h('button', { type: 'button', class: 'ghost', tid: `org-off-${o.id}`, onclick: () => adminAct(() => api(`admin/orgs/${o.id}/deactivate`, {}), `ปิดใช้งาน ${o.name} แล้ว`) }, 'ปิดใช้งาน')
+        : h('button', { type: 'button', class: 'ghost', tid: `org-on-${o.id}`, onclick: () => adminAct(() => api(`admin/orgs/${o.id}/activate`, {}), `เปิดใช้งาน ${o.name} แล้ว`) }, 'เปิดใช้งาน'),
+      confirmButton('ลบ', `ยืนยันลบ ${o.name}`, `org-del-${o.id}`, 'ghost', () => adminAct(() => api(`admin/orgs/${o.id}/delete`, {}), `ลบ ${o.name} แล้ว`))));
+  const tree = (parentId, depth) => orgs.filter((o) => (o.parentId || null) === parentId).flatMap((o) => [orgLine(o, depth), ...tree(o.id, depth + 1)]);
+  const personCard = (p) => {
+    const k = p.id;
+    const state = p.leftAt ? chip(`ลาออกแล้ว ${fmtTime(p.leftAt)}`, 'bad') : p.active ? null : chip('ปิดใช้งาน', 'hold');
+    const box = h('details', { class: 'fold', tid: `emp-${k}`, 'data-name': p.name, open: A.open === k, ontoggle: () => { if (box.open) A.open = k; else if (A.open === k) A.open = null; } },
+      h('summary', null, h('b', null, p.name), ` (${p.id}) · ${orgPath(orgs, p.orgUnitId).join(' › ') || '-'} · หัวหน้า: ${p.supervisorName || 'ยังไม่มี'} `,
+        p.isAdmin ? chip('Admin', 'kind') : null, p.openWork ? chip(`งานค้าง ${p.openWork}`, 'prog') : null, p.reports ? chip(`ลูกทีม ${p.reports}`) : null, state));
+    if (p.leftAt) return put(box, h('p', { class: 'mute small' }, 'ลาออกแล้ว งานที่ยังไม่เสร็จถูกโอนให้หัวหน้างานในตอนนั้น ประวัติเดิมยังอยู่ครบ'));
+    const to = orgPicker(orgs, p.orgUnitId, k);
+    const boss = supervisorSelect(people, p.supervisorId, p.id, k);
+    return put(box,
+      h('h4', null, 'โอนย้ายฝ่าย/แผนก หรือหัวหน้างาน'), to.el, h('label', null, 'หัวหน้างาน', boss),
+      h('div', { class: 'row btns' },
+        h('button', { type: 'button', tid: `move-${k}`, onclick: () => adminAct(() => api(`admin/people/${k}/move`, { orgUnitId: to.value(), supervisorId: boss.value || null }), `บันทึกการย้ายของ ${p.name} แล้ว`) }, 'บันทึกการย้าย'),
+        confirmButton('พนักงานลาออก', `ยืนยัน: ${p.name} ลาออก และโอนงานค้าง ${p.openWork} งานให้ ${p.supervisorName || 'หัวหน้างาน'}`, `resign-${k}`, 'danger',
+          () => adminAct(() => api(`admin/people/${k}/resign`, {}), (r) => `บันทึกการลาออกของ ${p.name} แล้ว · โอนงาน ${r.workMoved} งาน${r.teamMoved ? ` และลูกทีม ${r.teamMoved} คน` : ''}ให้ ${r.toName}`)),
+        p.active ? h('button', { type: 'button', class: 'ghost', tid: `emp-off-${k}`, onclick: () => adminAct(() => api(`admin/people/${k}/deactivate`, {}), `ปิดใช้งาน ${p.name} แล้ว`) }, 'ปิดใช้งานชั่วคราว')
+          : h('button', { type: 'button', class: 'ghost', tid: `emp-on-${k}`, onclick: () => adminAct(() => api(`admin/people/${k}/activate`, {}), `เปิดใช้งาน ${p.name} แล้ว`) }, 'เปิดใช้งาน'),
+        confirmButton('ลบ', `ยืนยันลบ ${p.name}`, `emp-del-${k}`, 'ghost', () => adminAct(() => api(`admin/people/${k}/delete`, {}), `ลบ ${p.name} แล้ว`))),
+      h('p', { class: 'mute small' }, 'ลาออก = ปิดบัญชีถาวร งานที่ยังไม่เสร็จและลูกทีมย้ายไปหาหัวหน้างานทันที · ปิดใช้งานชั่วคราว = งานยังอยู่กับคนเดิม · ลบ = ใช้ได้เฉพาะรายชื่อที่เพิ่มผิดและยังไม่มีงานหรือประวัติ'));
+  };
+  const list = h('div', { tid: 'emp-list' }, people.map(personCard));
+  const q = h('input', { type: 'search', value: A.q, placeholder: 'ค้นหาชื่อพนักงาน', tid: 'emp-q', 'aria-label': 'ค้นหาชื่อพนักงาน' });
+  const filter = () => { A.q = q.value; const s = q.value.trim().toLowerCase(); for (const el of list.children) el.hidden = !!s && !el.dataset.name.toLowerCase().includes(s); };
+  q.addEventListener('input', filter);
+  filter();
+  mount(
+    h('section', { class: 'card', tid: 'admin-add' }, h('h2', null, 'เพิ่มพนักงาน'),
+      h('p', { class: 'mute small' }, 'ระบบนี้เป็นเดโม ใช้ชื่อสมมติเท่านั้น ห้ามกรอกข้อมูลพนักงานจริง'),
+      h('label', null, 'ชื่อพนักงาน', name), where.el, h('label', null, 'หัวหน้างาน', sup),
+      h('div', { class: 'row btns' }, h('button', { type: 'button', tid: 'emp-add', onclick: () => adminAct(async () => { const r = await api('admin/people', { name: name.value, orgUnitId: where.value(), supervisorId: sup.value || null }); A.name = ''; A.open = r.id; return r; }, (r) => `เพิ่มพนักงานแล้ว (${r.id})`) }, 'เพิ่มพนักงาน'))),
+    h('section', { class: 'card', tid: 'admin-people' }, h('h2', null, `พนักงาน (${people.filter((p) => !p.leftAt).length} คน · ลาออกแล้ว ${people.filter((p) => p.leftAt).length})`), q, list),
+    h('section', { class: 'card', tid: 'admin-orgs' }, h('h2', null, 'บริษัทและฝ่าย/แผนก'),
+      h('p', { class: 'mute small' }, 'ปิดใช้งาน = เลือกไม่ได้อีกในการเพิ่มหรือย้ายพนักงาน ข้อมูลเดิมยังอยู่ · ลบได้เฉพาะที่ยังไม่มีพนักงาน ฝ่ายย่อย งาน หรือการประชุมอ้างถึง'),
+      tree(null, 0)),
+  );
+}
+
+const VIEWS = { admin: viewAdmin, home: viewHome, import: viewImport, inbox: viewInbox, queue: viewQueue, work: viewWork, context: viewContext, followup: viewFollowup, audit: viewAudit };
 
 // Renders run one at a time so a slow earlier render can never overwrite a newer view.
 let renderChain = Promise.resolve();
@@ -777,21 +883,27 @@ async function doRender() {
   let qn = 0;
   let un = 0;
   try { const hm = await api(`home?today=${today()}`); qn = hm.queueCount; un = hm.unread; } catch { /* shown by the view */ }
-  document.getElementById('nav').replaceChildren(...TABS.map(([name, label]) => h('a', { href: `#${name}`, class: r.name === name ? 'on' : '', tid: `tab-${name}` }, label, name === 'queue' && qn ? h('span', { class: 'count', tid: 'queue-count' }, qn) : null, name === 'home' && un ? h('span', { class: 'count', tid: 'notice-count' }, un) : null)));
+  const me0 = S.ref.people.find((p) => p.id === S.actor);
+  document.getElementById('nav').replaceChildren(...TABS.filter(([name]) => name !== 'admin' || me0?.isAdmin).map(([name, label]) => h('a', { href: `#${name}`, class: r.name === name ? 'on' : '', tid: `tab-${name}` }, label, name === 'queue' && qn ? h('span', { class: 'count', tid: 'queue-count' }, qn) : null, name === 'home' && un ? h('span', { class: 'count', tid: 'notice-count' }, un) : null)));
   const me = S.ref.people.find((p) => p.id === S.actor);
   document.getElementById('actor-roles').textContent = me?.roles.length ? th(me.roles.map((x) => `${x.label} (${x.scopeId})${x.delegated ? ' รับมอบอำนาจ' : ''}`).join(' · ')) : 'ไม่มีบทบาทอนุมัติ';
   try { await VIEWS[r.name](r.arg); } catch (e) { mount(h('section', { class: 'card' }, h('p', { class: 'block' }, e.message))); }
   main.dataset.ready = String(Date.now());
 }
 
-async function boot() {
+// People can be added, closed or moved while the page is open, so the "acting as" list is rebuilt from the server.
+async function loadRef() {
   S.ref = await api('ref');
+  const saved = S.actor || store.get('mai1.actor');
+  S.actor = S.ref.people.some((p) => p.id === saved) ? saved : S.ref.people[0].id;
+  document.getElementById('actor').replaceChildren(...S.ref.people.map((p) => opt(p.id, personLabel(p), p.id === S.actor)));
+}
+
+async function boot() {
+  await loadRef();
   const live = (await api('status')).liveProvider;
   document.getElementById('mode-badge').textContent = live.enabled ? `ตัวสกัด AI จริง: ${live.model}` : 'ออฟไลน์ · ตัวสกัด AI ปิด (ใช้ผลตัวอย่างสำเร็จรูป)';
   const sel = document.getElementById('actor');
-  const saved = store.get('mai1.actor');
-  S.actor = S.ref.people.some((p) => p.id === saved) ? saved : S.ref.people[0].id;
-  sel.replaceChildren(...S.ref.people.map((p) => opt(p.id, personLabel(p), p.id === S.actor)));
   sel.addEventListener('change', async () => {
     S.actor = sel.value;
     store.set('mai1.actor', S.actor);

@@ -10,13 +10,13 @@ const one = (db, sql, ...a) => db.prepare(sql).get(...a);
 const personName = (db, id) => (id ? getPerson(db, id)?.display_name ?? id : null);
 
 export function refData(db) {
-  const orgs = all(db, 'SELECT id, name, parent_id AS parentId FROM org_unit ORDER BY id');
+  const orgs = all(db, 'SELECT id, name, parent_id AS parentId, active FROM org_unit ORDER BY id').map((o) => ({ ...o, active: !!o.active }));
   const orgName = Object.fromEntries(orgs.map((o) => [o.id, o.name]));
   const roles = all(db, 'SELECT person_id, role, scope_type, scope_id, delegated FROM role_assignment ORDER BY id');
   return {
     orgs,
-    people: all(db, 'SELECT id, display_name, org_unit_id FROM person WHERE active = 1 ORDER BY rowid').map((p) => ({
-      id: p.id, name: p.display_name, orgUnitId: p.org_unit_id, orgName: orgName[p.org_unit_id],
+    people: all(db, 'SELECT id, display_name, org_unit_id, supervisor_id, is_admin FROM person WHERE active = 1 ORDER BY rowid').map((p) => ({
+      id: p.id, name: p.display_name, orgUnitId: p.org_unit_id, orgName: orgName[p.org_unit_id], supervisorId: p.supervisor_id, isAdmin: !!p.is_admin,
       roles: roles.filter((r) => r.person_id === p.id).map((r) => ({
         role: r.role, label: ROLE_LABEL[r.role] || r.role, scopeType: r.scope_type, scopeId: r.scope_id, delegated: !!r.delegated,
       })),
@@ -50,6 +50,7 @@ export function workView(db, w) {
     version: w.version, changeRequestId: w.change_request_id, sourceProposalId: w.source_proposal_id,
     createdAt: w.created_at, updatedAt: w.updated_at, kpis: kpiLinks(db, w),
     delegatorId: workDelegator(db, w), delegatorName: personName(db, workDelegator(db, w)),
+    inheritedFromId: w.inherited_from ?? null, inheritedFromName: personName(db, w.inherited_from),
   };
 }
 
@@ -266,6 +267,11 @@ export function home(db, actorId, today) {
     queueCount: queue(db, actorId).length,
     work: mine.map((w) => ({ ...w, overdue: !!(w.dueDate && isIsoDate(today) && w.dueDate < today) })),
     toReview: workList(db, {}).filter((w) => w.status === 'review' && w.delegatorId === actorId),
+    // Direct reports and their unfinished work, for a supervisor.
+    team: all(db, 'SELECT id, display_name FROM person WHERE supervisor_id = ? AND active = 1 ORDER BY display_name, id', actorId ?? '').map((m) => ({
+      id: m.id, name: m.display_name,
+      work: workList(db, { ownerId: m.id }).filter((w) => w.status !== 'done').map((w) => ({ ...w, overdue: !!(w.dueDate && isIsoDate(today) && w.dueDate < today) })),
+    })),
     notices, unread: notices.filter((n) => !n.read).length,
     isCoordinator: !!one(db, "SELECT 1 AS x FROM meeting WHERE coordinator_id = ? OR owner_id = ? LIMIT 1", actorId ?? '', actorId ?? '')
       || !!one(db, "SELECT 1 AS x FROM role_assignment WHERE person_id = ? AND role IN ('mac','meeting_owner') LIMIT 1", actorId ?? ''),

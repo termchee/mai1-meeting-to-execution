@@ -153,6 +153,26 @@ export function addDemoPeople(db) {
       const add = [...spoken(n), ...(id === 'U-MECH' ? ['เอก', 'คุณเอก'] : [])].filter((a) => !cur.includes(a));
       if (add.length) setAliases.run(JSON.stringify([...cur, ...add]), id);
     }
+    addDirectory(db);
   });
+}
+
+// One company above the demo departments, an admin account, and a default reporting line. Runs once per database.
+function addDirectory(db) {
+  if (db.prepare("SELECT 1 AS x FROM demo_meta WHERE key = 'directory_seeded'").get()) return;
+  db.prepare("INSERT OR IGNORE INTO org_unit (id, name, parent_id) VALUES ('O-CO', 'บริษัทเดโม จำกัด', NULL)").run();
+  db.prepare("UPDATE org_unit SET parent_id = 'O-CO' WHERE parent_id IS NULL AND id != 'O-CO'").run();
+  db.prepare("INSERT OR IGNORE INTO person (id, display_name, aliases, org_unit_id, is_admin) VALUES ('U-ADMIN', 'ผู้ดูแลระบบ', '[]', 'O-CO', 1)").run();
+  // Everyone reports to the manager of their own department, or of the nearest department above it.
+  const mgr = db.prepare("SELECT person_id FROM role_assignment WHERE role = 'department_manager' AND scope_type = 'org' AND scope_id = ? ORDER BY id LIMIT 1");
+  const parent = db.prepare('SELECT parent_id FROM org_unit WHERE id = ?');
+  const set = db.prepare('UPDATE person SET supervisor_id = ? WHERE id = ?');
+  for (const p of db.prepare("SELECT id, org_unit_id FROM person WHERE supervisor_id IS NULL AND id != 'U-ADMIN'").all()) {
+    for (let org = p.org_unit_id, i = 0; org && i < 10; org = parent.get(org)?.parent_id, i++) {
+      const m = mgr.get(org)?.person_id;
+      if (m && m !== p.id) { set.run(m, p.id); break; }
+    }
+  }
+  db.prepare("INSERT INTO demo_meta (key, value) VALUES ('directory_seeded', '1')").run();
 }
 

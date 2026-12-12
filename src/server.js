@@ -10,6 +10,7 @@ import { integrationStatus } from './extract.js';
 import { FIXTURES } from './fixtures.js';
 import { ingest, LIMITS, prepareImport } from './ingest.js';
 import { createExtractor, liveConfig } from './llm.js';
+import * as admin from './admin.js';
 import { ensureSeeded, resetDemo } from './reset.js';
 import * as review from './review.js';
 import { getPerson, getProposal } from './store.js';
@@ -69,6 +70,7 @@ async function api(db, req, url, actorId, live) {
   if (req.method === 'GET') {
     switch (path[0]) {
       case 'ref': return views.refData(db);
+      case 'admin': return admin.overview(db, actorId);
       case 'status': return { ...integrationStatus({ enabled: !!live, model: live?.model || null, verifierModel: live?.verifierModel || null }), limits: LIMITS };
       case 'fixtures': return Object.values(FIXTURES).map((f) => ({ id: f.id, label: f.label, meta: f.meta, text: f.text }));
       case 'meetings': {
@@ -103,6 +105,20 @@ async function api(db, req, url, actorId, live) {
   if (!actor || !actor.active) throw new AppError(401, 'no_actor', 'ต้องเลือกผู้ใช้จำลองก่อน');
   const body = await readJson(req);
 
+  if (path[0] === 'admin') {
+    const [, kind, id, verb] = path;
+    if (kind === 'orgs' && !id) return admin.addOrg(db, actorId, body);
+    if (kind === 'orgs' && verb === 'deactivate') return admin.setOrgActive(db, actorId, id, false);
+    if (kind === 'orgs' && verb === 'activate') return admin.setOrgActive(db, actorId, id, true);
+    if (kind === 'orgs' && verb === 'delete') return admin.deleteOrg(db, actorId, id);
+    if (kind === 'people' && !id) return admin.addPerson(db, actorId, body);
+    if (kind === 'people' && verb === 'move') return admin.movePerson(db, actorId, id, body);
+    if (kind === 'people' && verb === 'resign') return admin.resignPerson(db, actorId, id);
+    if (kind === 'people' && verb === 'deactivate') return admin.setPersonActive(db, actorId, id, false);
+    if (kind === 'people' && verb === 'activate') return admin.setPersonActive(db, actorId, id, true);
+    if (kind === 'people' && verb === 'delete') return admin.deletePerson(db, actorId, id);
+    throw new AppError(404, 'not_found', 'ไม่พบคำสั่งนี้');
+  }
   if (path[0] === 'import') return importMeeting(db, body, actorId, live);
   if (path[0] === 'apply') return review.apply(db, body, actorId);
   if (path[0] === 'apply-batch') return review.applyBatch(db, body.items, actorId);

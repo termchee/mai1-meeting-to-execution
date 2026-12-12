@@ -100,3 +100,7 @@ button.linkbtn { border:0; background:none; color:var(--accent); padding:0; min-
 .reviewbox { border:2px solid #7a5bc0; background:#f6f2fd; border-radius:10px; padding:.6rem .7rem; margin:.5rem 0; display:flex; flex-direction:column; gap:.4rem; }
 details.fold > summary { color:var(--mute); font-size:.9rem; }
 @media (min-width:561px) and (max-width:980px) { .board { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
+
+.item.off { opacity:.6; } details.fold > h4 { margin:.5rem 0 .2rem; } details.fold label { display:block; margin:.3rem 0; } details.fold .btns { margin-top:.5rem; }
+.item.d1 { margin-left:1.2rem; } .item.d2 { margin-left:2.4rem; } .item.d3 { margin-left:3.6rem; }
+[hidden] { display:none !important; }
