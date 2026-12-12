@@ -50,7 +50,8 @@ export function permissions(db, meeting, p, actorId) {
   else if (reasons.length) applyBlock = `ยังไม่พร้อมยืนยัน: ${reasons.map((r) => REASON_TEXT[r] || r).join(' · ')}`;
   return {
     canEditMeta: open && (coord || isReviewer),
-    canAssign: open && isReviewer && auth,
+    // The facilitator may fill in who does the work and by when; the delegator still has to confirm it.
+    canAssign: open && ((isReviewer && auth) || coord),
     canApply: !applyBlock,
     canDecide: open && isReviewer && (auth || coord),
     canRedirect: open && (coord || isReviewer),

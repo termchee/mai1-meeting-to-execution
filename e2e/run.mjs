@@ -243,7 +243,7 @@ async function desktop(browser) {
   check('AT-04', 'B05 ยังยืนยันไม่ได้จนกว่าจะเลือกผู้รับผิดชอบงาน', (await page.locator(t('apply-B05')).isDisabled()) && /ยังไม่ระบุผู้รับผิดชอบงาน/.test(await text(page, 'reasons-B05')));
   await page.selectOption(t('owner-B05'), 'U-ART2');
   await click(page, 'save-assign-B05');
-  check('AT-04', 'การเลือกคนถูกเก็บเป็นข้อมูลที่ผู้ตรวจกำหนดเอง', /ผู้จ่ายงานกำหนดเอง/.test(await text(page, 'proposal-B05')) && (await P('B05')).userEvidence.some((u) => u.field === 'owner' && u.value === 'U-ART2'));
+  check('AT-04', 'การเลือกคนถูกเก็บเป็นข้อมูลที่ผู้ตรวจกำหนดเอง', /กำหนดเองโดยคน/.test(await text(page, 'proposal-B05')) && (await P('B05')).userEvidence.some((u) => u.field === 'owner' && u.value === 'U-ART2'));
   await shot(page, '02-queue-project-owner-assign');
   await click(page, 'apply-B05');
   await setActor(page, 'U-MGR');

@@ -83,7 +83,8 @@ test('AT-04 unassigned work stays a proposal until the right role assigns a pers
     const p = prop(db, r.revisionId, k);
     assert.deepEqual(p.pending_reasons, ['owner_missing']);
     assert.equal(caught(() => review.apply(db, { proposalId: p.id, revision: p.revision, idempotencyKey: key() }, reviewer)).code, 'not_ready');
-    assert.equal(caught(() => review.edit(db, p.id, p.revision, 'U-MAC', { ownerId: 'U-ART2' })).status, 403, 'coordinator does not assign by position');
+    assert.equal(caught(() => review.edit(db, p.id, p.revision, 'U-OTHER', { ownerId: 'U-ART2' })).status, 403, 'someone outside the meeting cannot fill in the executor');
+    assert.equal(caught(() => review.apply(db, { proposalId: p.id, revision: p.revision, idempotencyKey: key() }, 'U-MAC')).status, 403, 'the facilitator still cannot confirm');
     assert.equal(caught(() => review.edit(db, p.id, p.revision, reviewer, { ownerId: 'U-NOBODY' })).code, 'bad_owner');
   }
   assert.equal(count(db, 'work_item'), 6);
@@ -430,4 +431,15 @@ test('hand-in loop: owner done -> review; delegator accepts, or sends back with 
   assert.equal(review.setWorkStatus(db, 'W-ROUTE-12', own, { status: 'done', version: v() }).status, 'review');
   assert.equal(review.setWorkStatus(db, 'W-ROUTE-12', 'U-PM', { status: 'done', version: v() }).status, 'done');
   assert.ok(views.home(db, own, '2026-12-12').notices.some((n) => n.kind === 'work_accepted'));
+});
+
+test('the facilitator can fill in executor and due date, but only the delegator confirms', () => {
+  const db = freshDb();
+  const r = importFixture(db, 'B');
+  let p = prop(db, r.revisionId, 'B05');
+  p = review.edit(db, p.id, p.revision, 'U-MAC', { ownerId: 'U-ART2' });
+  assert.equal(p.owner_id, 'U-ART2');
+  assert.equal(p.reviewer_id, 'U-PM', 'the delegator does not change');
+  assert.equal(caught(() => review.apply(db, { proposalId: p.id, revision: p.revision, idempotencyKey: key() }, 'U-MAC')).status, 403);
+  assert.equal(review.apply(db, { proposalId: p.id, revision: p.revision, idempotencyKey: key() }, 'U-PM').result.type, 'work_item');
 });

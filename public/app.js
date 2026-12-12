@@ -16,7 +16,7 @@ const MOVABLE = ['todo', 'in_progress', 'blocked', 'done'];
 const moveOpts = (w) => Object.entries(WSTATUS).filter(([v]) => MOVABLE.includes(v) || v === w.status).map(([v, l]) => opt(v, v === 'done' && w.status !== 'done' ? 'เสร็จ (ส่งตรวจรับ)' : l, v === w.status));
 const WCLS = { todo: 'hold', in_progress: 'prog', blocked: 'bad', rework: 'warn', review: 'mock', done: 'ok' };
 const WTYPE = { project_task: 'งานโปรเจกต์', ad_hoc: 'งานทั่วไป', routine_occurrence: 'รอบงาน routine' };
-const SOURCE = { transcript: 'จาก transcript', user: 'ผู้จ่ายงานกำหนดเอง', user_no_deadline: 'ผู้จ่ายงานยืนยันว่าไม่มีกำหนด', meeting_context: 'จากบริบทการประชุม', exact_id: 'ตรงรหัสในข้อความ' };
+const SOURCE = { transcript: 'จาก transcript', user: 'กำหนดเองโดยคน', user_no_deadline: 'คนยืนยันว่าไม่มีกำหนด', meeting_context: 'จากบริบทการประชุม', exact_id: 'ตรงรหัสในข้อความ' };
 const RESULT_TYPE = { work_item: 'งาน', change_request: 'คำขอเปลี่ยนแปลง', decision: 'ข้อตกลง', idea: 'ไอเดีย', none: 'ไม่มีรายการใหม่' };
 const ACTION = { work_edit: 'แก้รายละเอียดงาน', apply: 'ยืนยันและบันทึก', work_status: 'เปลี่ยนสถานะงาน', comment: 'เขียนความเห็น', edit: 'แก้ไขข้อเสนอ', redirect: 'ส่งต่อ', decide: 'ตัดสินข้อเสนอ', ack: 'ยืนยันว่าตรวจทานแล้ว', refresh: 'โหลดข้อมูลงานล่าสุด', manual_draft: 'สร้างข้อเสนอด้วยมือ', import: 'นำเข้าประชุม', extractor_error: 'AI ทำงานไม่สำเร็จ', reset: 'ล้างข้อมูลเดโม' };
 const RESULT = { ok: 'สำเร็จ', forbidden: 'ไม่มีสิทธิ์', conflict: 'ข้อมูลเปลี่ยนไปแล้ว', error: 'ผิดพลาด', replayed: 'บันทึกไปแล้ว' };
@@ -160,6 +160,10 @@ function proposalCard(p) {
     add('วันส่ง', p.noDeadline ? 'ไม่มีกำหนดส่ง' : p.dueDate ? fmtDate(p.dueDate) : h('span', { class: 'block' }, p.notes.due || 'ยังไม่ระบุ'),
       p.fieldSources.due ? h('span', { class: 'mute small' }, ` · ${th(SOURCE[p.fieldSources.due])}${p.dueText && p.fieldSources.due === 'transcript' ? ` “${p.dueText}”` : ''}`) : null);
   }
+  if ((p.kind === 'update_task' || p.kind === 'update_routine_occurrence') && p.target?.ownerName) {
+    add('ผู้รับผิดชอบงาน (Executor)', p.target.ownerName, idTag(p.target.ownerId), h('span', { class: 'mute small' }, ' · ไม่เปลี่ยน'));
+    add('วันส่ง', p.patch.dueDate ? [fmtDate(p.patch.dueDate), h('span', { class: 'mute small' }, p.target.dueDate ? ` · เดิม ${fmtDate(p.target.dueDate)}` : '')] : p.target.dueDate ? [fmtDate(p.target.dueDate), h('span', { class: 'mute small' }, ' · ไม่เปลี่ยน')] : 'ไม่มีกำหนดส่ง');
+  }
   add('ผู้จ่ายงาน (Delegator)', p.reviewerName ? `${p.reviewerName} · ${th(p.reviewRoleLabel)}` : 'ยังไม่มี');
 
   if (p.scopeId) addMore('ขอบเขต', `${p.scopeType === 'project' ? 'โปรเจกต์' : p.scopeType === 'org' ? 'หน่วยงาน (งานทั่วไป)' : p.scopeType} ${p.scopeId}`, p.fieldSources.scope ? h('span', { class: 'mute small' }, ` · ${th(SOURCE[p.fieldSources.scope] || '')}`) : null);
@@ -260,11 +264,11 @@ function actionsFor(p, perm, k) {
       const cur = (isUpdate ? p.patch.dueDate : p.dueDate) || '';
       if (dueIn.value && dueIn.value !== cur) edits.dueDate = dueIn.value;
       if (!Object.keys(edits).length) return flash('ยังไม่มีค่าที่เปลี่ยน', true);
-      return post('edit', { edits }, 'บันทึกการมอบหมายแล้ว (เก็บเป็นข้อมูลที่ผู้จ่ายงานกำหนดเอง)');
+      return post('edit', { edits }, 'บันทึกผู้รับผิดชอบงาน/วันส่งแล้ว');
     } }, 'บันทึกผู้รับผิดชอบงาน/วันส่ง');
     const complete = (p.kind !== 'create_task' || p.ownerId) && ((isUpdate ? p.patch.dueDate : p.dueDate) || p.noDeadline);
     const form = h('div', { class: 'grid' }, fields, save);
-    put(box, complete ? h('details', { tid: `assign-${k}` }, h('summary', null, 'แก้ผู้รับผิดชอบงานหรือวันส่งก่อนยืนยัน'), form) : form);
+    put(box, complete ? h('details', { tid: `assign-${k}` }, h('summary', null, 'เปลี่ยนผู้รับผิดชอบงานหรือวันส่ง'), form) : h('div', { tid: `assign-${k}` }, h('b', { class: 'small' }, p.reviewerId === S.actor ? 'กำหนดผู้รับผิดชอบงานและวันส่ง' : `กำหนดผู้รับผิดชอบงานและวันส่ง (${p.reviewerName || 'ผู้จ่ายงาน'} ยังต้องยืนยันอีกครั้ง)`), form));
     if (p.kind === 'create_task' && !p.dueDate && !p.noDeadline) {
       put(box, h('button', { class: 'ghost', tid: `nodeadline-${k}`, onclick: () => post('edit', { edits: { noDeadline: true } }, 'บันทึกว่างานนี้ไม่มีกำหนดส่ง') }, 'ยืนยันว่างานนี้ไม่มีกำหนดส่ง'));
     }
@@ -658,7 +662,7 @@ async function viewWorkDetail(id) {
         h('span', { class: 'mute small' }, 'เจ้าของงานจะเห็นการแจ้งเตือนในหน้า “งานของฉัน” เท่านั้น ไม่มีการส่งอีเมลหรือข้อความออกนอกระบบ'))),
     h('section', { class: 'card', tid: 'work-trail' }, h('h2', null, 'ที่มาจากการประชุม'),
       w.trail.length ? w.trail.map((t) => h('div', { class: 'item' }, h('div', { class: 'row' }, chip(KIND[t.kind], 'kind'), h('a', { class: 'link', href: `#inbox/${t.meetingId}` }, `${t.meetingId} ${t.meetingTitle}`), chip(t.revisionId)),
-        evidenceBlock(t.evidence), t.userEvidence.map((u) => h('div', { class: 'small mute' }, `ผู้จ่ายงานกำหนดเอง: ${FIELD[u.field] || u.field} = ${u.value ?? '-'} · ${u.byName}`)),
+        evidenceBlock(t.evidence), t.userEvidence.map((u) => h('div', { class: 'small mute' }, `กำหนดเองโดยคน: ${FIELD[u.field] || u.field} = ${u.value ?? '-'} · ${u.byName}`)),
         h('div', { class: 'mute small' }, `ยืนยันโดย ${t.decidedBy} · ${fmtTime(t.decidedAt)} · ใบรับ ${t.receipt?.id}`)))
         : h('p', { class: 'mute' }, 'งานนี้มาจากข้อมูลตั้งต้น ยังไม่มีข้อเสนอจากการประชุม')),
     h('section', { class: 'card' }, h('h2', null, 'ประวัติการเปลี่ยนแปลง'), auditRows(w.audit)),
