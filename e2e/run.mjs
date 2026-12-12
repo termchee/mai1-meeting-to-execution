@@ -187,7 +187,10 @@ async function desktop(browser) {
   // ---- AT-20 redirect (with reason) there and back
   await setActor(page, 'U-MAC');
   await page.click(`${t('more-B05')} summary`);
-  await page.click(`${t('reroute-box-B05')} summary`);
+  await page.click(t('chg-delegator-B05'));
+  const inlineOk = (await page.locator(t('reroute-box-B05')).evaluate((el) => el.open && el.previousElementSibling?.matches('dl.kv, details.inline'))) && !(await page.locator(`${t('reroute-box-B05')} > summary`).isVisible());
+  check('P1', 'ปุ่ม "เปลี่ยน" อยู่ท้ายบรรทัดผู้จ่ายงาน กดแล้วฟอร์มเปิดใต้บรรทัดนั้น ไม่มีลิงก์ซ้ำด้านล่าง', inlineOk && (await count(page, `${t('proposal-B05')} [data-row="delegator"] ${t('chg-delegator-B05')}`)) === 1);
+  await page.locator(t('proposal-B05')).screenshot({ path: resolve(SHOTS, '17-inline-change.png') });
   await page.selectOption(t('reroute-to-B05'), 'U-OTHER');
   check('AT-20', 'ผู้นำประชุมกำหนดผู้จ่ายงานเป็นใครก็ได้ (เลือกคนที่ไม่มีบทบาทในขอบเขต ปุ่มยังกดได้)', !(await page.locator(t('reroute-B05')).isDisabled()) && (await text(page, 'reroute-block-B05')) === '');
   const pB05 = await P('B05');
@@ -678,7 +681,7 @@ async function desktop(browser) {
     await setActor(page, 'U-MAC');
     await nav(page, `inbox/${mtg.id}`);
     const wasOpen = stuck.state === 'pending_routing' ? await page.locator(t(`reroute-box-${sk}`)).evaluate((el) => el.open) : true;
-    if (!(await page.locator(t(`reroute-box-${sk}`)).evaluate((el) => el.open))) await page.click(`${t(`reroute-box-${sk}`)} summary`);
+    if (!(await page.locator(t(`reroute-box-${sk}`)).evaluate((el) => el.open))) await page.click(t(`chg-delegator-${sk}`));
     await page.selectOption(t(`reroute-to-${sk}`), 'U-IT04');
     await click(page, `reroute-${sk}`);
     const now = await P(sk);

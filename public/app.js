@@ -153,7 +153,8 @@ function proposalCard(p) {
   const perm = p.permissions;
   const kv = [];
   const more = [];
-  const add = (dt, ...dd) => kv.push(h('dt', null, dt), h('dd', null, ...dd));
+  const ROW = { 'ผู้รับผิดชอบงาน (Executor)': 'owner', 'วันส่ง': 'due', 'ผู้จ่ายงาน (Delegator)': 'delegator' };
+  const add = (dt, ...dd) => kv.push(h('dt', null, dt), h('dd', { 'data-row': ROW[dt] || null }, ...dd));
   const addMore = (dt, ...dd) => more.push(h('dt', null, dt), h('dd', null, ...dd));
   const idTag = () => null;
   // Who has to act next, and what they have to do. Shown first so nobody has to work it out from the chips.
@@ -209,7 +210,23 @@ function proposalCard(p) {
   } else if (!p.state.startsWith('pending')) {
     put(card, h('div', { class: 'mute' }, `${stText} โดย ${p.decidedBy}${p.decisionNote ? ` — ${p.decisionNote}` : ''}`));
     if (p.state === 'deferred') put(card, h('div', { class: 'actions' }, h('button', { class: 'ghost', tid: `reopen-${k}`, onclick: () => act(() => api(`proposals/${p.id}/decide`, { revision: p.revision, action: 'reopen' }), 'เปิดรายการใหม่แล้ว') }, 'เปิดรายการนี้ใหม่')));
-  } else put(card, actionsFor(p, perm, k));
+  } else {
+    put(card, actionsFor(p, perm, k));
+    // "Change" sits on the row it changes; the form opens right under the rows instead of further down the card.
+    const rows = card.querySelector('dl.kv');
+    const hook = (formTid, rowTids, linkTid, focusTid) => {
+      const form = card.querySelector(`details[data-testid="${formTid}"]`);
+      if (!form || form.open) return;
+      form.classList.add('inline');
+      rows.after(form);
+      rowTids.forEach((rt, i) => {
+        const dd = card.querySelector(`[data-row="${rt}"]`);
+        if (dd) dd.append(' ', h('button', { class: 'linkbtn chg', type: 'button', tid: `${linkTid}${i ? `-${i}` : ''}`, onclick: () => { form.open = !form.open; if (form.open) form.querySelector(`[data-testid="${focusTid[i] || focusTid[0]}"]`)?.focus(); } }, 'เปลี่ยน'));
+      });
+    };
+    hook(`reroute-box-${k}`, ['delegator'], `chg-delegator-${k}`, [`reroute-q-${k}`]);
+    hook(`assign-${k}`, ['owner', 'due'], `chg-assign-${k}`, [`owner-q-${k}`, `due-${k}`]);
+  }
   return card;
 }
 
