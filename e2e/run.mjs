@@ -191,9 +191,14 @@ async function desktop(browser) {
   await page.fill(t('note-B05'), 'ลองส่งให้คนนอกขอบเขต');
   const redirErr = await clickExpectError(page, 'redirect-B05');
   check('AT-20', 'ส่งต่อให้คนที่ไม่มีบทบาทในขอบเขตถูกปฏิเสธ', /ไม่มีบทบาท/.test(redirErr), redirErr);
-  await page.selectOption(t('redirect-to-B05'), 'U-CHAIR');
-  await page.fill(t('note-B05'), 'หัวหน้าประชุมขอดูก่อน');
-  await click(page, 'redirect-B05');
+  await page.click(`${t('reroute-box-B05')} summary`);
+  await page.selectOption(t('reroute-to-B05'), 'U-OTHER');
+  check('AT-20', 'เปลี่ยนผู้รับเรื่องในการ์ด: เลือกคนที่ไม่มีอำนาจ ปุ่มยืนยันถูกปิดพร้อมเหตุผล', (await page.locator(t('reroute-B05')).isDisabled()) && /ไม่มีบทบาท/.test(await page.textContent(t('reroute-block-B05'))));
+  await page.fill(t('reroute-q-B05'), 'U-CHAIR');
+  await page.selectOption(t('reroute-to-B05'), 'U-CHAIR');
+  await page.fill(t('reroute-why-B05'), 'หัวหน้าประชุมขอดูก่อน');
+  check('AT-20', 'เปลี่ยนผู้รับเรื่องในการ์ด: เลือกคนที่มีอำนาจ ปุ่มยืนยันเปิด', !(await page.locator(t('reroute-B05')).isDisabled()));
+  await click(page, 'reroute-B05');
   check('AT-20', 'ส่งต่อ B05 ให้ U-CHAIR พร้อมเหตุผล', (await attr(page, 'proposal-B05', 'data-reviewer')) === 'U-CHAIR' && /หัวหน้าประชุมขอดูก่อน/.test(await text(page, 'proposal-B05')));
   await setActor(page, 'U-CHAIR');
   await page.click(`${t('more-B05')} summary`);

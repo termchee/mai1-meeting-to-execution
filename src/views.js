@@ -2,7 +2,7 @@
 import { pj } from './db.js';
 import { isIsoDate } from './dates.js';
 import { REASON_TEXT, ROLE_LABEL, computeReasons } from './route.js';
-import { hasWorkAuthority, permissions } from './review.js';
+import { hasWorkAuthority, permissions, redirectTargets } from './review.js';
 import { getPerson, getWork, meetingOfRevision, orgWithin, parseProposal, segmentMap } from './store.js';
 
 const all = (db, sql, ...a) => db.prepare(sql).all(...a);
@@ -123,6 +123,7 @@ export function proposalView(db, p, actorId, segMap = segmentMap(db, p.meeting_r
     ? one(db, 'SELECT id, title, state, result_type AS resultType, result_id AS resultId FROM proposal WHERE meeting_revision_id = ? AND draft_key = ?', p.meeting_revision_id, p.related_draft_key)
     : null;
   const reasons = ['approved_and_applied', 'rejected', 'deferred'].includes(p.state) ? [] : computeReasons(p);
+  const perm = permissions(db, meeting, p, actorId);
   return {
     id: p.id, draftKey: p.draft_key, origin: p.origin, kind: p.kind, title: p.title, state: p.state, revision: p.revision,
     meetingId: meeting.id, meetingTitle: meeting.title, revisionId: p.meeting_revision_id,
@@ -141,7 +142,8 @@ export function proposalView(db, p, actorId, segMap = segmentMap(db, p.meeting_r
     reasons: reasons.map((code) => ({ code, text: REASON_TEXT[code] || code })),
     resultType: p.result_type, resultId: p.result_id, decidedBy: personName(db, p.decided_by), decidedAt: p.decided_at, decisionNote: p.decision_note,
     receipt: one(db, 'SELECT id, at, idempotency_key AS idempotencyKey, proposal_revision AS proposalRevision FROM apply_receipt WHERE proposal_id = ?', p.id) ?? null,
-    permissions: permissions(db, meeting, p, actorId),
+    permissions: perm,
+    redirectTargets: perm.canRedirect ? redirectTargets(db, meeting, p) : [],
   };
 }
 

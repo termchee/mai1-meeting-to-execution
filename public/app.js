@@ -8,9 +8,10 @@ const KIND = {
 };
 const STATE = {
   pending_review: ['รอผู้มีอำนาจตรวจ', 'warn'], pending_routing: ['รอระบุขอบเขต/ผู้รับเรื่อง', 'bad'], pending_clarification: ['รอถามเพิ่ม', 'bad'],
-  approved_and_applied: ['บันทึกแล้ว', 'ok'], rejected: ['ปฏิเสธ', ''], deferred: ['พักไว้', ''],
+  approved_and_applied: ['บันทึกแล้ว', 'ok'], rejected: ['ปฏิเสธ', 'bad'], deferred: ['พักไว้', 'hold'],
 };
 const WSTATUS = { todo: 'ยังไม่เริ่ม', in_progress: 'กำลังทำ', blocked: 'ติดขัด', done: 'เสร็จ' };
+const WCLS = { todo: 'hold', in_progress: 'prog', blocked: 'bad', done: 'ok' };
 const WTYPE = { project_task: 'งานโปรเจกต์', ad_hoc: 'งานทั่วไป', routine_occurrence: 'รอบงาน routine' };
 const SOURCE = { transcript: 'จาก transcript', user: 'ผู้ตรวจกำหนดเอง', user_no_deadline: 'ผู้ตรวจยืนยันว่าไม่มีกำหนด', meeting_context: 'จากบริบทการประชุม', exact_id: 'ตรงรหัสในข้อความ' };
 const RESULT_TYPE = { work_item: 'งาน', change_request: 'คำขอเปลี่ยนแปลง', decision: 'ข้อตกลง', idea: 'ไอเดีย', none: 'ไม่มีรายการใหม่' };
@@ -128,7 +129,7 @@ function evidenceBlock(evidence) {
 
 function proposalCard(p) {
   const [stText, stCls] = STATE[p.state] || [p.state, ''];
-  const cls = p.state === 'approved_and_applied' ? 'applied' : p.state.startsWith('pending') ? 'pending' : 'closed';
+  const cls = p.state === 'approved_and_applied' ? 'applied' : p.state === 'pending_review' ? 'pending' : p.state.startsWith('pending') ? 'stuck' : p.state === 'rejected' ? 'rejected' : 'closed';
   const k = p.draftKey;
   const perm = p.permissions;
   const kv = [];
@@ -264,6 +265,35 @@ function actionsFor(p, perm, k) {
       (r) => (r.replayed ? `รายการนี้บันทึกไปแล้ว (ใบรับเดิม ${r.receipt.id}) ไม่บันทึกซ้ำ` : `บันทึกแล้ว: ${RESULT_TYPE[r.result.type] || r.result.type} ${r.result.id ?? ''} · ใบรับ ${r.receipt.id}`));
   } }, p.kind.endsWith('_request') ? 'อนุมัติคำขอ (ยังไม่มีผลใช้จริง)' : 'ยืนยันและบันทึก');
   put(box, applyBtn, perm.applyBlock ? h('div', { class: 'block', tid: `block-${k}` }, `ยืนยันไม่ได้: ${th(perm.applyBlock)}`) : null);
+
+  if (perm.canRedirect) {
+    const ok = new Set(p.redirectTargets || []);
+    const q = h('input', { type: 'text', tid: `reroute-q-${k}`, placeholder: 'พิมพ์ชื่อ รหัส หรือหน่วยงานเพื่อค้นหา' });
+    const sel = h('select', { tid: `reroute-to-${k}` });
+    const why = h('input', { type: 'text', tid: `reroute-why-${k}`, value: 'แก้ผู้รับเรื่องหลังนำเข้าประชุม' });
+    const warn = h('div', { class: 'block', tid: `reroute-block-${k}` });
+    const btn = h('button', { class: 'ghost', tid: `reroute-${k}`, disabled: '', onclick: () => post('redirect', { toPersonId: sel.value, reason: why.value }, 'เปลี่ยนผู้รับเรื่องแล้ว ผู้รับเรื่องใหม่ต้องตรวจอีกครั้ง') }, 'ยืนยันเปลี่ยนผู้รับเรื่อง');
+    const check = () => {
+      const bad = sel.value && !ok.has(sel.value);
+      const noWhy = why.value.trim().length < 3;
+      btn.disabled = !sel.value || bad || noWhy;
+      warn.textContent = bad ? `เปลี่ยนไม่ได้: ${personName(sel.value)} ไม่มีบทบาทที่รับรายการประเภทนี้ในขอบเขตนี้` : sel.value && noWhy ? 'ต้องระบุเหตุผล' : '';
+    };
+    const fill = () => {
+      const cur = sel.value;
+      const t = q.value.trim().toLowerCase();
+      const list = S.ref.people.filter((x) => x.id !== p.reviewerId && (x.id === cur || !t || personLabel(x).toLowerCase().includes(t)));
+      sel.replaceChildren(opt('', '(เลือกผู้รับเรื่องใหม่)'),
+        ...list.filter((x) => ok.has(x.id)).map((x) => opt(x.id, `${personLabel(x)} · รับเรื่องนี้ได้`, x.id === cur)),
+        ...list.filter((x) => !ok.has(x.id)).map((x) => opt(x.id, `${personLabel(x)} · ไม่มีอำนาจรับเรื่องนี้`, x.id === cur)));
+      check();
+    };
+    q.addEventListener('input', fill); sel.addEventListener('change', check); why.addEventListener('input', check);
+    fill();
+    put(box, h('details', { tid: `reroute-box-${k}` }, h('summary', null, `เปลี่ยนผู้รับเรื่อง (ตอนนี้: ${p.reviewerName || 'ยังไม่มี'})`),
+      h('div', { class: 'grid' }, h('label', { class: 'field' }, 'ค้นหา', q), h('label', { class: 'field' }, 'ผู้รับเรื่องใหม่', sel), h('label', { class: 'field' }, 'เหตุผล', why)),
+      h('div', { class: 'row btns' }, btn), warn));
+  }
 
   if (perm.canDecide || perm.canRedirect) {
     const note = h('input', { type: 'text', tid: `note-${k}`, placeholder: 'เหตุผล (จำเป็นเมื่อส่งต่อ)' });
@@ -480,7 +510,7 @@ function dueChip(w) {
 }
 function workRow(w) {
   return h('div', { class: 'item', tid: `work-${w.id}`, 'data-status': w.status, 'data-due': w.dueDate || '', 'data-owner': w.ownerId, 'data-version': w.version },
-    h('div', { class: 'row' }, h('a', { class: 'link', href: `#work/${w.id}` }, w.id), chip(WTYPE[w.type]), chip(WSTATUS[w.status], w.status === 'done' ? 'ok' : w.status === 'blocked' ? 'bad' : ''), dueChip(w), h('b', null, w.title)),
+    h('div', { class: 'row' }, h('a', { class: 'link', href: `#work/${w.id}` }, w.id), chip(WTYPE[w.type]), chip(WSTATUS[w.status], WCLS[w.status]), dueChip(w), h('b', null, w.title)),
     h('div', { class: 'mute small who' }, avatar(w.ownerId, w.ownerName), `${w.ownerName} (${w.ownerId}) · ${w.noDeadline ? 'ไม่มีกำหนดส่ง' : `ส่ง ${fmtDate(w.dueDate)}`} · ${w.projectId ? `โปรเจกต์ ${w.projectId}` : w.routineTemplateId ? `งานประจำ ${w.routineTemplateId} รอบ ${w.periodKey}` : `งานทั่วไป ${w.orgName}`} · เวอร์ชัน ${w.version}`),
     w.kpis.length ? h('div', { class: 'row' }, w.kpis.map((k) => chip(`KPI ${k.id} ${k.name} · ${k.link === 'direct' ? 'ลิงก์ตรง' : `สืบทอดจาก${k.via}`}`, k.link === 'direct' ? 'kind' : ''))) : h('div', { class: 'mute small' }, 'ยังไม่มีลิงก์ KPI'));
 }
@@ -490,9 +520,9 @@ const moveWork = (w, status) => act(() => api(`work/${encodeURIComponent(w.id)}/
 function workBoard(items) {
   return h('div', { class: 'board', tid: 'work-board' }, Object.entries(WSTATUS).map(([status, label]) => {
     const list = items.filter((w) => w.status === status);
-    const col = h('div', { class: 'col', tid: `col-${status}`, 'data-status': status },
+    const col = h('div', { class: `col st-${status}`, tid: `col-${status}`, 'data-status': status },
       h('h3', null, label, h('span', { class: 'mute small' }, ` ${list.length}`)),
-      list.map((w) => h('div', { class: 'bcard', tid: `card-${w.id}`, draggable: 'true', 'data-status': w.status,
+      list.map((w) => h('div', { class: `bcard st-${w.status}`, tid: `card-${w.id}`, draggable: 'true', 'data-status': w.status,
         ondragstart: (e) => { e.dataTransfer.setData('text/plain', w.id); e.dataTransfer.effectAllowed = 'move'; } },
         h('a', { class: 'link', href: `#work/${w.id}` }, w.title),
         dueChip(w),

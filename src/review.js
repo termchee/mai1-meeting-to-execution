@@ -193,6 +193,17 @@ export function edit(db, id, revision, actorId, edits) {
   });
 }
 
+/** People this proposal may be handed to: holders of a role with authority over it, or the meeting's coordinators. */
+export function redirectTargets(db, meeting, p) {
+  const ids = new Set();
+  for (const o of authorityOptions(p)) for (const id of holders(db, o.role, o.scopeType, o.scopeId)) ids.add(id);
+  for (const x of db.prepare('SELECT id FROM person WHERE active = 1').all()) {
+    if (isCoordinator(db, meeting, x.id) || isMeetingOwner(db, meeting, x.id)) ids.add(x.id);
+  }
+  ids.delete(p.reviewer_id);
+  return [...ids];
+}
+
 export function redirect(db, id, revision, actorId, { toPersonId, reason } = {}) {
   return tx(db, () => {
     const { p, meeting } = ctx(db, id);
