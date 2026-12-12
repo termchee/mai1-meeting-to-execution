@@ -60,7 +60,7 @@ export function workView(db, w) {
  */
 export function circle(db, actorId) {
   const me = actorId ? db.prepare('SELECT id, org_unit_id FROM person WHERE id = ?').get(actorId) : null;
-  if (!me) return { team: [], all: [] };
+  if (!me) return { team: [], peers: [], all: [] };
   const people = all(db, 'SELECT id, org_unit_id, supervisor_id FROM person');
   const team = new Set();
   for (let grew = true; grew;) {
@@ -68,14 +68,15 @@ export function circle(db, actorId) {
     for (const p of people) if (p.id !== me.id && !team.has(p.id) && (p.supervisor_id === me.id || team.has(p.supervisor_id))) { team.add(p.id); grew = true; }
   }
   const dept = people.filter((p) => orgWithin(db, p.org_unit_id, me.org_unit_id)).map((p) => p.id);
-  return { team: [...team], all: [...new Set([me.id, ...team, ...dept])] };
+  // Peers: the rest of the person's own department, not themselves and not anyone already counted as their team.
+  return { team: [...team], peers: dept.filter((id) => id !== me.id && !team.has(id)), all: [...new Set([me.id, ...team, ...dept])] };
 }
 
 export function workList(db, f = {}) {
   let rows = all(db, 'SELECT * FROM work_item ORDER BY (due_date IS NULL), due_date, id');
   if (f.scope) {
     const c = circle(db, f.actorId);
-    const ok = new Set(f.scope === 'mine' ? [f.actorId] : f.scope === 'team' ? c.team : c.all);
+    const ok = new Set(f.scope === 'mine' ? [f.actorId] : f.scope === 'team' ? c.team : f.scope === 'peers' ? c.peers : c.all);
     // Work a person handed out stays in their "all" view, wherever its owner sits.
     rows = rows.filter((w) => ok.has(w.owner_id) || (f.scope === 'all' && workDelegator(db, w) === f.actorId));
   }

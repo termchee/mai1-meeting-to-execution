@@ -18,7 +18,7 @@ const WCLS = { todo: 'hold', in_progress: 'prog', blocked: 'bad', rework: 'warn'
 const WTYPE = { project_task: 'งานโปรเจกต์', ad_hoc: 'งานทั่วไป', routine_occurrence: 'รอบงาน routine' };
 const SOURCE = { transcript: 'จาก transcript', user: 'กำหนดเองโดยคน', user_no_deadline: 'คนยืนยันว่าไม่มีกำหนด', meeting_context: 'จากบริบทการประชุม', exact_id: 'ตรงรหัสในข้อความ' };
 const RESULT_TYPE = { work_item: 'งาน', change_request: 'คำขอเปลี่ยนแปลง', decision: 'ข้อตกลง', idea: 'ไอเดีย', none: 'ไม่มีรายการใหม่' };
-const ACTION = { work_edit: 'แก้รายละเอียดงาน', apply: 'ยืนยันและบันทึก', work_status: 'เปลี่ยนสถานะงาน', comment: 'เขียนความเห็น', edit: 'แก้ไขข้อเสนอ', redirect: 'ส่งต่อ', decide: 'ตัดสินข้อเสนอ', ack: 'ยืนยันว่าตรวจทานแล้ว', refresh: 'โหลดข้อมูลงานล่าสุด', manual_draft: 'สร้างข้อเสนอด้วยมือ', import: 'นำเข้าประชุม', extractor_error: 'AI ทำงานไม่สำเร็จ', reset: 'ล้างข้อมูลเดโม', work_inherit: 'รับงานต่อจากคนที่ลาออก', admin_org_add: 'เพิ่มบริษัท/ฝ่าย', admin_org_deactivate: 'ปิดใช้งานบริษัท/ฝ่าย', admin_org_activate: 'เปิดใช้งานบริษัท/ฝ่าย', admin_org_delete: 'ลบบริษัท/ฝ่าย', admin_person_add: 'เพิ่มพนักงาน', admin_person_move: 'ย้ายฝ่าย/หัวหน้างาน', admin_person_resign: 'บันทึกการลาออก', admin_person_unresign: 'ยกเลิกการลาออก', work_return_owner: 'คืนงานให้เจ้าของเดิม', admin_person_deactivate: 'ปิดใช้งานพนักงาน', admin_person_activate: 'เปิดใช้งานพนักงาน', admin_person_delete: 'ลบพนักงาน' };
+const ACTION = { work_edit: 'แก้รายละเอียดงาน', apply: 'ยืนยันและบันทึก', work_status: 'เปลี่ยนสถานะงาน', comment: 'เขียนความเห็น', edit: 'แก้ไขข้อเสนอ', redirect: 'ส่งต่อ', decide: 'ตัดสินข้อเสนอ', ack: 'ยืนยันว่าตรวจทานแล้ว', refresh: 'โหลดข้อมูลงานล่าสุด', manual_draft: 'สร้างข้อเสนอด้วยมือ', import: 'นำเข้าประชุม', extractor_error: 'AI ทำงานไม่สำเร็จ', reset: 'ล้างข้อมูลเดโม', work_inherit: 'รับงานต่อจากคนที่ลาออก', admin_org_add: 'เพิ่มบริษัท/ฝ่าย', admin_org_deactivate: 'ปิดใช้งานบริษัท/ฝ่าย', admin_org_activate: 'เปิดใช้งานบริษัท/ฝ่าย', admin_org_delete: 'ลบบริษัท/ฝ่าย', admin_person_add: 'เพิ่มพนักงาน', admin_person_move: 'ย้ายฝ่าย/หัวหน้างาน', admin_person_resign: 'บันทึกการลาออก', admin_person_unresign: 'ยกเลิกการลาออก', admin_account_set: 'ตั้งบัญชีเข้าใช้', admin_account_clear: 'ลบบัญชีเข้าใช้', work_return_owner: 'คืนงานให้เจ้าของเดิม', admin_person_deactivate: 'ปิดใช้งานพนักงาน', admin_person_activate: 'เปิดใช้งานพนักงาน', admin_person_delete: 'ลบพนักงาน' };
 const RESULT = { ok: 'สำเร็จ', forbidden: 'ไม่มีสิทธิ์', conflict: 'ข้อมูลเปลี่ยนไปแล้ว', error: 'ผิดพลาด', replayed: 'บันทึกไปแล้ว' };
 const ENTITY = { work_item: 'งาน', change_request: 'คำขอเปลี่ยนแปลง', decision: 'ข้อตกลง', idea: 'ไอเดีย', proposal: 'ข้อเสนอ', meeting: 'การประชุม' };
 const FIELD = { owner: 'ผู้รับผิดชอบงาน', due: 'วันส่ง', scope: 'ขอบเขต', period: 'รอบ', proposedTarget: 'เป้าที่เสนอ', proposedChange: 'สิ่งที่เสนอเปลี่ยน', value: 'ค่า', unit: 'หน่วย', version: 'เวอร์ชัน', activeVersion: 'เวอร์ชันที่ใช้อยู่', active_version: 'เวอร์ชันที่ใช้อยู่', baseVersion: 'เวอร์ชันอ้างอิง', state: 'สถานะข้อเสนอ', reviewer: 'ผู้จ่ายงาน', role: 'บทบาทผู้ตรวจ', proposed: 'สิ่งที่เสนอ', type: 'ชนิดงาน', no_deadline: 'ไม่มีกำหนดส่ง', noDeadline: 'ไม่มีกำหนดส่ง', project_id: 'โปรเจกต์', projectId: 'โปรเจกต์', org_unit_id: 'หน่วยงาน', orgUnitId: 'หน่วยงาน', scopeId: 'ขอบเขต', scopeType: 'ชนิดขอบเขต', target: 'เป้า', status: 'สถานะ', due_date: 'วันส่ง', dueDate: 'วันส่ง', owner_id: 'ผู้รับผิดชอบงาน', ownerId: 'ผู้รับผิดชอบงาน', title: 'ชื่อ', text: 'ข้อความ', reviewer_id: 'ผู้จ่ายงาน', kind: 'ประเภท' };
@@ -611,8 +611,8 @@ async function viewWork(arg) {
         f.q ? h('button', { class: 'ghost', tid: 'work-search-clear', onclick: () => { f.q = ''; render(); } }, 'ล้างคำค้น') : null),
       h('div', { class: 'row whose', tid: 'work-whose' },
         whose('mine', 'whose-mine', 'ของฉัน'),
-        circle.team.length ? whose('team', 'whose-team', `ลูกน้อง (${circle.team.length} คน)`) : null,
-        whose('all', 'whose-all', 'ทุกคนในแผนกและสายงานของฉัน'),
+        circle.team.length ? whose('team', 'whose-team', `ทีมของฉัน (${circle.team.length} คน)`) : null,
+        circle.peers.length ? whose('peers', 'whose-peers', `เพื่อนร่วมงานของฉัน (${circle.peers.length} คน)`) : null,
         h('span', { class: 'mute', tid: 'work-count' }, `พบ ${items.length} งาน`),
         extra ? h('button', { class: 'ghost', tid: 'filters-clear', onclick: () => { Object.assign(f, { ownerId: '', projectId: '', orgUnitId: '', routineId: '', kpiId: '' }); render(); } }, `ล้างตัวกรอง (${extra})`) : null),
       h('details', { class: 'more', tid: 'work-filters', open: store.get('mai1.filtersOpen') === '1' || extra ? '' : null, ontoggle: (e) => store.set('mai1.filtersOpen', e.target.open ? '1' : '0') }, h('summary', null, `ตัวกรองเพิ่มเติม${extra ? ` (ใช้อยู่ ${extra})` : ''}`),
@@ -847,9 +847,9 @@ async function viewAdmin() {
       for (const b of list.querySelectorAll('[aria-expanded]')) b.setAttribute('aria-expanded', String(b === toggle && A.open === k));
     } }, p.leftAt ? 'ดู' : 'จัดการ');
     const row = h('tr', { tid: `emp-${k}`, 'data-name': `${p.name} ${p.nickname}`, class: p.leftAt || !p.active ? 'off' : '' },
-      h('td', null, h('b', null, p.name), p.isAdmin ? [' ', chip('Admin', 'kind')] : null), h('td', null, p.nickname || '—'), h('td', { class: 'wrap' }, path[0] || '-'), h('td', { class: 'wrap' }, path.slice(1).join(' › ') || '-'),
+      h('td', null, h('b', null, p.name), p.isAdmin ? [' ', chip('Admin', 'kind')] : null), h('td', null, p.nickname || '—'), h('td', null, p.username ? p.username : h('span', { class: 'mute' }, 'ยังไม่ตั้ง')), h('td', { class: 'wrap' }, path[0] || '-'), h('td', { class: 'wrap' }, path.slice(1).join(' › ') || '-'),
       h('td', null, p.supervisorName || '—'), h('td', { class: 'num' }, String(p.openWork)), h('td', { class: 'num' }, String(p.reports)), h('td', null, state), h('td', null, toggle));
-    const cell = h('td', { colspan: '9' });
+    const cell = h('td', { colspan: '10' });
     formRow.append(cell);
     if (p.leftAt) { put(cell, h('p', { class: 'mute small' }, `ลาออกเมื่อ ${fmtTime(p.leftAt)} งานที่ยังไม่เสร็จถูกโอนให้หัวหน้างานในตอนนั้น ประวัติเดิมยังอยู่ครบ`),
       h('div', { class: 'row btns' }, confirmButton('ยกเลิกการลาออก', `ยืนยัน: ${p.name} กลับมาทำงาน และโอนงานที่ยังไม่เสร็จกลับ`, `unresign-${k}`, 'ghost',
@@ -857,7 +857,15 @@ async function viewAdmin() {
       h('p', { class: 'mute small' }, 'งานที่หัวหน้าทำเสร็จไปแล้ว หรือส่งต่อให้คนอื่นแล้ว จะไม่ถูกโอนกลับ')); return [row, formRow]; }
     const to = orgPicker(orgs, p.orgUnitId, k);
     const boss = supervisorSelect(people, p.supervisorId, p.id, k);
+    const user = h('input', { type: 'text', maxlength: '30', value: p.username, placeholder: 'เช่น somchai', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', tid: `acct-user-${k}` });
+    const pass = h('input', { type: 'password', maxlength: '100', placeholder: p.hasPassword ? 'เว้นว่างไว้ถ้าไม่เปลี่ยน' : 'อย่างน้อย 8 ตัวอักษร', autocomplete: 'new-password', tid: `acct-pass-${k}` });
     put(cell,
+      h('h4', null, `บัญชีเข้าใช้ของ ${p.name}`),
+      h('div', { class: 'grid' }, h('label', null, 'ชื่อผู้ใช้ (username)', user), h('label', null, p.hasPassword ? 'รหัสผ่านใหม่' : 'รหัสผ่าน', pass)),
+      h('div', { class: 'row btns' },
+        h('button', { type: 'button', tid: `acct-save-${k}`, onclick: () => adminAct(() => api(`admin/people/${k}/account`, { username: user.value, password: pass.value }), `บันทึกบัญชีเข้าใช้ของ ${p.name} แล้ว`) }, 'บันทึกบัญชีเข้าใช้'),
+        p.username ? confirmButton('ลบบัญชีเข้าใช้', `ยืนยันลบบัญชีเข้าใช้ของ ${p.name}`, `acct-clear-${k}`, 'ghost', () => adminAct(() => api(`admin/people/${k}/account`, { clear: true }), `ลบบัญชีเข้าใช้ของ ${p.name} แล้ว`)) : null),
+      h('p', { class: 'mute small' }, 'พนักงานใช้ชื่อผู้ใช้และรหัสผ่านนี้ในหน้าต่าง login ของเว็บ แล้วจะเข้าเป็นตัวเองเท่านั้น · ระบบเก็บรหัสผ่านแบบเข้ารหัสทางเดียว ดูย้อนหลังไม่ได้ ถ้าลืมให้ตั้งใหม่ · ห้ามใช้รหัสผ่านที่ใช้กับระบบจริงอื่น'),
       h('h4', null, `โอนย้ายฝ่าย/แผนก หรือหัวหน้างานของ ${p.name}`), to.el, h('label', null, 'หัวหน้างาน', boss),
       h('div', { class: 'row btns' },
         h('button', { type: 'button', tid: `move-${k}`, onclick: () => adminAct(() => api(`admin/people/${k}/move`, { orgUnitId: to.value(), supervisorId: boss.value || null }), `บันทึกการย้ายของ ${p.name} แล้ว`) }, 'บันทึกการย้าย'),
@@ -872,7 +880,7 @@ async function viewAdmin() {
   const list = h('tbody', { tid: 'emp-list' });
   put(list, people.map(personRows));
   const table = h('div', { class: 'tablewrap' }, h('table', { class: 'grid-table', tid: 'emp-table' },
-    h('thead', null, h('tr', null, ['ชื่อ-นามสกุล', 'ชื่อเล่น', 'บริษัท', 'ฝ่าย/แผนก', 'หัวหน้างาน', 'งานค้าง', 'ลูกทีม', 'สถานะ', ''].map((c) => h('th', { scope: 'col' }, c)))), list));
+    h('thead', null, h('tr', null, ['ชื่อ-นามสกุล', 'ชื่อเล่น', 'ชื่อผู้ใช้', 'บริษัท', 'ฝ่าย/แผนก', 'หัวหน้างาน', 'งานค้าง', 'ลูกทีม', 'สถานะ', ''].map((c) => h('th', { scope: 'col' }, c)))), list));
   const q = h('input', { type: 'search', value: A.q, placeholder: 'ค้นหาชื่อหรือชื่อเล่น', tid: 'emp-q', 'aria-label': 'ค้นหาชื่อหรือชื่อเล่น' });
   const filter = () => { A.q = q.value; const s = q.value.trim().toLowerCase(); for (const el of list.children) { if (el.dataset.name != null) { el.hidden = !!s && !el.dataset.name.toLowerCase().includes(s); if (el.hidden) el.nextElementSibling.hidden = true; } } };
   q.addEventListener('input', filter);

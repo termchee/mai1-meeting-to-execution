@@ -31,7 +31,9 @@ test('AT-26 SharePoint is a stub; only llm.js may reach a provider; no shell or 
     assert.doesNotMatch(src, /child_process|node:worker|\beval\(|new Function\(/, `${f} must not run code`);
     if (f === 'llm.js') continue;
     assert.doesNotMatch(src, /\bfetch\(|fetchImpl|node:https|node:net|node:tls|node:dgram/, `${f} must not open connections`);
-    assert.doesNotMatch(src, /API_KEY|SECRET|TOKEN|PASSWORD|anthropic|dashscope/i, `${f} must not read secrets or call the provider`);
+    // admin.js stores people's sign-in passwords (hashed), so the word itself is expected there; it still may not touch the environment.
+    if (f === 'admin.js') assert.doesNotMatch(src, /process\.env|API_KEY|SECRET|TOKEN|anthropic|dashscope/i, `${f} must not read secrets or call the provider`);
+    else assert.doesNotMatch(src, /API_KEY|SECRET|TOKEN|PASSWORD|anthropic|dashscope/i, `${f} must not read secrets or call the provider`);
   }
   // Local-only by default; a public bind exists only behind MAI1_HOSTED=1, which refuses to start without an access code.
   const server = readFileSync(dir + 'server.js', 'utf8');

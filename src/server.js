@@ -87,7 +87,7 @@ async function api(db, req, url, actorId, live) {
           if (!w) throw new AppError(404, 'not_found', 'ไม่พบงานนี้');
           return w;
         }
-        return views.workList(db, { scope: ['mine', 'team', 'all'].includes(q.get('scope')) ? q.get('scope') : null, actorId, ownerId: q.get('ownerId'), projectId: q.get('projectId'), routineId: q.get('routineId'), orgUnitId: q.get('orgUnitId'), kpiId: q.get('kpiId'), q: q.get('q') });
+        return views.workList(db, { scope: ['mine', 'team', 'peers', 'all'].includes(q.get('scope')) ? q.get('scope') : null, actorId, ownerId: q.get('ownerId'), projectId: q.get('projectId'), routineId: q.get('routineId'), orgUnitId: q.get('orgUnitId'), kpiId: q.get('kpiId'), q: q.get('q') });
       }
       case 'home': return views.home(db, actorId, q.get('today'));
       case 'context': return views.context(db);
@@ -114,6 +114,7 @@ async function api(db, req, url, actorId, live) {
     if (kind === 'orgs' && verb === 'delete') return admin.deleteOrg(db, actorId, id);
     if (kind === 'people' && !id) return admin.addPerson(db, actorId, body);
     if (kind === 'people' && verb === 'move') return admin.movePerson(db, actorId, id, body);
+    if (kind === 'people' && verb === 'account') return admin.setAccount(db, actorId, id, body);
     if (kind === 'people' && verb === 'resign') return admin.resignPerson(db, actorId, id);
     if (kind === 'people' && verb === 'unresign') return admin.unresignPerson(db, actorId, id);
     if (kind === 'people' && verb === 'deactivate') return admin.setPersonActive(db, actorId, id, false);
@@ -167,9 +168,12 @@ async function serveStatic(res, pathname) {
 const digest = (v) => createHash('sha256').update(String(v)).digest();
 
 /** Hosted mode gate: HTTP Basic, any user name, the shared access code in the second field. */
-function makeGate(accessCode) {
+function makeGate(accessCode, db) {
   const want = digest(accessCode);
   let fails = [];
+  // A checked personal sign-in is remembered by digest, so the slow hash runs once, not on every request.
+  let known = new Map();
+  let seen = admin.accounts.version;
   return (req, res) => {
     const now = Date.now();
     fails = fails.filter((t) => now - t < 600_000);
@@ -178,7 +182,19 @@ function makeGate(accessCode) {
     const given = m ? Buffer.from(m[1], 'base64').toString('utf8') : '';
     const code = given.slice(given.indexOf(':') + 1);
     if (m && timingSafeEqual(digest(code), want)) { req.loginName = given.slice(0, Math.max(0, given.indexOf(':'))).trim().slice(0, 40); return true; }
-    if (m) fails.push(now);
+    if (m) {
+      // Not the shared code: try the person's own account.
+      if (seen !== admin.accounts.version) { known = new Map(); seen = admin.accounts.version; }
+      const key = digest(given).toString('hex');
+      const user = given.slice(0, Math.max(0, given.indexOf(':'))).trim().toLowerCase().slice(0, 40);
+      let id = known.get(key);
+      if (!id && user) {
+        const p = db.prepare('SELECT id, pass_hash FROM person WHERE lower(username) = ? AND active = 1 AND pass_hash IS NOT NULL').get(user);
+        if (p && admin.verifyLogin(code, p.pass_hash)) { id = p.id; if (known.size < 500) known.set(key, id); }
+      }
+      if (id && db.prepare('SELECT 1 AS x FROM person WHERE id = ? AND active = 1').get(id)) { req.personalId = id; return true; }
+      fails.push(now);
+    }
     res.writeHead(401, { ...SECURITY, 'WWW-Authenticate': 'Basic realm="MAI1 demo", charset="UTF-8"' });
     res.end('access code required');
     return false;
@@ -190,7 +206,7 @@ function makeGate(accessCode) {
  * `accessCode` switches on hosted mode: any Host is accepted but every request must carry the code.
  */
 export function createServer(db, { liveExtractor = null, accessCode = null } = {}) {
-  const gate = accessCode ? makeGate(accessCode) : null;
+  const gate = accessCode ? makeGate(accessCode, db) : null;
   return http.createServer(async (req, res) => {
     if (gate) {
       if (req.method === 'GET' && req.url === '/healthz') { res.writeHead(200, SECURITY); return res.end('ok'); }
@@ -210,7 +226,7 @@ export function createServer(db, { liveExtractor = null, accessCode = null } = {
     // Signing in with a nickname (or an internal ID) as the user name fixes the session to that person, as long as
     // exactly one active person matches; any other name keeps the role switcher.
     const hits = req.loginName ? db.prepare('SELECT id FROM person WHERE active = 1 AND (id = ? OR lower(nickname) = lower(?))').all(req.loginName.toUpperCase(), req.loginName.replace(/^คุณ/, '')) : [];
-    const signedIn = hits.length === 1 ? hits[0].id : null;
+    const signedIn = req.personalId || (hits.length === 1 ? hits[0].id : null);
     req.signedIn = signedIn;
     const actorId = signedIn || String(req.headers['x-demo-actor'] || '').slice(0, 40) || null;
     try {

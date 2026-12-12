@@ -1,7 +1,20 @@
 // Directory administration: companies, departments and employees. Every write is admin-only, audited, and
 // checked on the server. Resigning hands the person's unfinished work to their supervisor in the same transaction.
 import { AppError, audit, nextId, notify, nowIso, tx } from './db.js';
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { getPerson } from './store.js';
+
+// Passwords are stored only as a salted scrypt hash; the plain text is never kept, logged or returned.
+const hashPassword = (pw, salt = randomBytes(16).toString('hex')) => `scrypt$${salt}$${scryptSync(pw, salt, 32).toString('hex')}`;
+export function verifyLogin(pw, stored) {
+  const [kind, salt, hex] = String(stored || '').split('$');
+  if (kind !== 'scrypt' || !salt || !hex) return false;
+  const want = Buffer.from(hex, 'hex');
+  const got = scryptSync(String(pw), salt, want.length);
+  return timingSafeEqual(got, want);
+}
+/** Bumped whenever an account changes, so the server drops any sign-in it had remembered. */
+export const accounts = { version: 0 };
 
 const one = (db, sql, ...a) => db.prepare(sql).get(...a);
 const all = (db, sql, ...a) => db.prepare(sql).all(...a);
@@ -47,7 +60,7 @@ export function overview(db, actorId) {
   }));
   const name = Object.fromEntries(all(db, 'SELECT id, display_name FROM person').map((p) => [p.id, p.display_name]));
   const people = all(db, 'SELECT * FROM person ORDER BY (left_at IS NOT NULL), display_name, id').map((p) => ({
-    id: p.id, name: p.display_name, nickname: p.nickname || '', orgUnitId: p.org_unit_id, supervisorId: p.supervisor_id, supervisorName: name[p.supervisor_id] || null,
+    id: p.id, name: p.display_name, nickname: p.nickname || '', username: p.username || '', hasPassword: !!p.pass_hash, orgUnitId: p.org_unit_id, supervisorId: p.supervisor_id, supervisorName: name[p.supervisor_id] || null,
     active: !!p.active, isAdmin: !!p.is_admin, leftAt: p.left_at,
     openWork: one(db, "SELECT COUNT(*) AS n FROM work_item WHERE owner_id = ? AND status != 'done'", p.id).n,
     reports: one(db, 'SELECT COUNT(*) AS n FROM person WHERE supervisor_id = ? AND left_at IS NULL', p.id).n,
@@ -172,6 +185,29 @@ export function resignPerson(db, actorId, id) {
     audit(db, { actorId, action: 'admin_person_resign', entityType: 'person', entityId: p.id, after: { workMoved: open.length, teamMoved: team, to: sup.id, team: teamIds } });
     notify(db, sup.id, 'work_inherited', null, `${p.display_name} ลาออก งานที่ยังไม่เสร็จ ${open.length} งาน${team ? ` และลูกทีม ${team} คน` : ''} ย้ายมาอยู่กับคุณ`);
     return { id: p.id, workMoved: open.length, teamMoved: team, toId: sup.id, toName: sup.display_name };
+  });
+}
+
+/** Set or change a person's own sign-in. A blank password keeps the current one; `clear` removes the account. */
+export function setAccount(db, actorId, id, { username, password, clear } = {}) {
+  requireAdmin(db, actorId);
+  return tx(db, () => {
+    const p = livePerson(db, id);
+    accounts.version++;
+    if (clear) {
+      db.prepare('UPDATE person SET username = NULL, pass_hash = NULL WHERE id = ?').run(p.id);
+      audit(db, { actorId, action: 'admin_account_clear', entityType: 'person', entityId: p.id, before: { username: p.username } });
+      return { id: p.id, username: null };
+    }
+    const u = typeof username === 'string' ? username.trim().toLowerCase() : '';
+    if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(u)) throw bad('bad_username', 'ชื่อผู้ใช้ต้องเป็นอักษรอังกฤษตัวเล็ก ตัวเลข จุด ขีด หรือขีดล่าง ยาว 3–30 ตัว');
+    if (one(db, 'SELECT 1 AS x FROM person WHERE lower(username) = ? AND id != ?', u, p.id)) throw bad('duplicate_username', `ชื่อผู้ใช้ “${u}” มีคนใช้แล้ว`, 409);
+    const pw = typeof password === 'string' ? password : '';
+    if (!pw && !p.pass_hash) throw bad('bad_password', 'ต้องตั้งรหัสผ่านอย่างน้อย 8 ตัวอักษร');
+    if (pw && (pw.length < 8 || pw.length > 100)) throw bad('bad_password', 'รหัสผ่านต้องยาว 8–100 ตัวอักษร');
+    db.prepare('UPDATE person SET username = ?, pass_hash = ? WHERE id = ?').run(u, pw ? hashPassword(pw) : p.pass_hash, p.id);
+    audit(db, { actorId, action: 'admin_account_set', entityType: 'person', entityId: p.id, before: { username: p.username }, after: { username: u, passwordChanged: !!pw } });
+    return { id: p.id, username: u };
   });
 }
 

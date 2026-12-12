@@ -430,10 +430,13 @@ async function desktop(browser) {
   await click(page, 'whose-mine');
   const mineOnly = await page.locator('[data-testid^="work-"][data-owner]').evaluateAll((els) => els.map((e) => e.dataset.owner));
   check('UX-08', 'ปุ่ม "ของฉัน" กรองเหลือเฉพาะงานของผู้ใช้ที่เลือก และ "ทุกคน" คืนทั้งหมด', mineOnly.length > 0 && mineOnly.every((o) => o === 'U-MECH'), mineOnly.join(','));
-  await click(page, 'whose-all');
+  await settle(page, () => page.selectOption(t('work-owner'), ''));
   const seenOwners = new Set(await page.locator('[data-testid^="work-"][data-owner]').evaluateAll((els) => els.map((e) => e.dataset.owner)));
   const mech = await page.evaluate(async () => (await fetch('/api/circle', { headers: { 'X-Demo-Actor': 'U-MECH' } })).json());
   check('UX-08', '"ทุกคน" จำกัดเฉพาะคนในแผนกและสายงานของผู้ใช้ (ไม่เห็นงานของแผนกอื่น)', seenOwners.size > 1 && [...seenOwners].every((o) => mech.all.includes(o)) && !seenOwners.has('U-ART') && (await count(page, t('whose-team'))) === 0, [...seenOwners].join(','));
+  await click(page, 'whose-peers');
+  const peerOwners = new Set(await page.locator('[data-testid^="work-"][data-owner]').evaluateAll((els) => els.map((e) => e.dataset.owner)));
+  check('UX-08', '"เพื่อนร่วมงานของฉัน" แสดงเฉพาะงานของคนในแผนกเดียวกัน ไม่รวมงานของตัวเอง', peerOwners.size > 0 && !peerOwners.has('U-MECH') && [...peerOwners].every((o) => mech.peers.includes(o)), [...peerOwners].join(','));
   await setActor(page, 'U-MGR');
   await click(page, 'whose-team');
   const teamOwners = new Set(await page.locator('[data-testid^="work-"][data-owner]').evaluateAll((els) => els.map((e) => e.dataset.owner)));
@@ -590,6 +593,12 @@ async function desktop(browser) {
   await page.fill(t('emp-q'), 'อาร์ต');
   check('ADM', 'ค้นหาชื่อพนักงานกรองรายชื่อได้', (await page.locator(t('emp-U-ART')).isVisible()) && !(await page.locator(t('emp-U-MGR')).isVisible()));
   await page.fill(t('emp-q'), '');
+  await page.click(t('emp-open-U-MECH'));
+  await page.fill(t('acct-user-U-MECH'), 'mech.demo');
+  await page.fill(t('acct-pass-U-MECH'), 'demo-pass-1234');
+  await click(page, 'acct-save-U-MECH');
+  const acct = await page.evaluate(async () => (await (await fetch('/api/admin', { headers: { 'X-Demo-Actor': 'U-ADMIN' } })).text()));
+  check('ADM', 'ตั้งชื่อผู้ใช้และรหัสผ่านให้พนักงานได้ และรหัสผ่านไม่ถูกส่งกลับมาที่หน้าเว็บ', /"username":"mech.demo"/.test(acct) && /"hasPassword":true/.test(acct) && !/demo-pass-1234|pass_hash|scrypt/.test(acct) && /mech\.demo/.test(await text(page, 'emp-U-MECH')));
   await page.click(t('emp-open-U-ART'));
   await page.selectOption(t('sup-U-ART'), 'U-MGR');
   await page.selectOption(t('dep-U-ART'), 'O-IT');

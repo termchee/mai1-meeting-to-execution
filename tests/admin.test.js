@@ -99,3 +99,23 @@ test('ADM-06 resignation without an active supervisor is refused and changes not
   assert.equal(person(db, 'U-ART').active, 1);
   for (const fn of [() => admin.resignPerson(db, 'U-ADMIN', 'U-ADMIN'), () => admin.setPersonActive(db, 'U-ADMIN', 'U-ADMIN', false), () => admin.deletePerson(db, 'U-ADMIN', 'U-ADMIN')]) assert.equal(caught(fn)?.code, 'self');
 });
+
+test('ADM-07 accounts: user name rules, unique names, password length, admin only, clear', () => {
+  const db = freshDb();
+  assert.equal(caught(() => admin.setAccount(db, 'U-MGR', 'U-ART', { username: 'art', password: 'long-enough-1' }))?.status, 403);
+  assert.equal(caught(() => admin.setAccount(db, 'U-ADMIN', 'U-ART', { username: 'อาร์ต', password: 'long-enough-1' }))?.code, 'bad_username');
+  assert.equal(caught(() => admin.setAccount(db, 'U-ADMIN', 'U-ART', { username: 'art', password: 'short' }))?.code, 'bad_password');
+  assert.equal(caught(() => admin.setAccount(db, 'U-ADMIN', 'U-ART', { username: 'art' }))?.code, 'bad_password');
+  admin.setAccount(db, 'U-ADMIN', 'U-ART', { username: 'Art', password: 'long-enough-1' });
+  assert.equal(caught(() => admin.setAccount(db, 'U-ADMIN', 'U-MAY', { username: 'art', password: 'long-enough-2' }))?.code, 'duplicate_username');
+  const row = person(db, 'U-ART');
+  assert.equal(row.username, 'art');
+  assert.equal(admin.verifyLogin('long-enough-1', row.pass_hash), true);
+  assert.equal(admin.verifyLogin('long-enough-2', row.pass_hash), false);
+  admin.setAccount(db, 'U-ADMIN', 'U-ART', { username: 'art2' });
+  assert.equal(admin.verifyLogin('long-enough-1', person(db, 'U-ART').pass_hash), true);
+  const seen = admin.overview(db, 'U-ADMIN').people.find((p) => p.id === 'U-ART');
+  assert.deepEqual([seen.username, seen.hasPassword, 'pass_hash' in seen], ['art2', true, false]);
+  admin.setAccount(db, 'U-ADMIN', 'U-ART', { clear: true });
+  assert.deepEqual([person(db, 'U-ART').username, person(db, 'U-ART').pass_hash], [null, null]);
+});

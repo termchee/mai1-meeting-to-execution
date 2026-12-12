@@ -171,6 +171,21 @@ test('hosted mode: every request needs the access code; health probe reveals not
     assert.equal((await (await fetch(base + '/api/status', { headers: as('อาร์ต') })).json()).signedInAs, null);
     assert.equal((await fetch(base + '/api/admin', { headers: as('U-MGR', { 'X-Demo-Actor': 'U-ADMIN' }) })).status, 403);
     assert.equal((await fetch(base + '/api/admin', { headers: as('U-ADMIN', { 'X-Demo-Actor': 'U-MGR' }) })).status, 200);
+    // A person's own user name and password signs them in as themselves; wrong, resigned or removed accounts do not.
+    const { setAccount, resignPerson } = await import('../src/admin.js');
+    const own = (u, pw, extra = {}) => ({ Authorization: 'Basic ' + Buffer.from(`${u}:${pw}`).toString('base64'), ...extra });
+    setAccount(db, 'U-ADMIN', 'U-MAC', { username: 'Mac.Demo', password: 'correct-horse-9' });
+    assert.equal((await (await fetch(base + '/api/status', { headers: own('mac.demo', 'correct-horse-9') })).json()).signedInAs, 'U-MAC');
+    assert.equal((await fetch(base + '/api/admin', { headers: own('mac.demo', 'correct-horse-9', { 'X-Demo-Actor': 'U-ADMIN' }) })).status, 403);
+    assert.equal((await fetch(base + '/api/status', { headers: own('mac.demo', 'wrong-password') })).status, 401);
+    assert.equal((await fetch(base + '/api/status', { headers: own('nobody', 'correct-horse-9') })).status, 401);
+    assert.doesNotMatch(JSON.stringify(db.prepare('SELECT * FROM audit_event').all()), /correct-horse-9/);
+    assert.doesNotMatch(db.prepare("SELECT pass_hash FROM person WHERE id = 'U-MAC'").get().pass_hash, /correct-horse-9/);
+    setAccount(db, 'U-ADMIN', 'U-MAC', { username: 'mac.demo', password: 'another-pass-77' });
+    assert.equal((await fetch(base + '/api/status', { headers: own('mac.demo', 'correct-horse-9') })).status, 401);
+    assert.equal((await fetch(base + '/api/status', { headers: own('mac.demo', 'another-pass-77') })).status, 200);
+    resignPerson(db, 'U-ADMIN', 'U-MAC');
+    assert.equal((await fetch(base + '/api/status', { headers: own('mac.demo', 'another-pass-77') })).status, 401);
     for (let i = 0; i < 30; i++) await fetch(base + '/', { headers: basic('guess' + i) });
     assert.equal((await fetch(base + '/', { headers: basic(code) })).status, 429);
   } finally {
