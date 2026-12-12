@@ -1,7 +1,7 @@
 // Demo reset. Only ever touches a database that carries the demo-sandbox marker written by the seed.
 import { fileURLToPath } from 'node:url';
 import { AppError, openDb, tx } from './db.js';
-import { isSeeded, seed } from './seed.js';
+import { addDemoPeople, isSeeded, seed } from './seed.js';
 
 const TABLES = [
   'notification', 'work_comment', 'apply_receipt', 'audit_event', 'idea', 'decision', 'change_request', 'proposal', 'segment', 'meeting_revision', 'meeting',
@@ -15,7 +15,10 @@ export function isDemoDb(db) {
 
 /** Seeds an empty database; refuses to touch one that has data but no demo marker. */
 export function ensureSeeded(db) {
-  if (isSeeded(db)) return false;
+  if (isSeeded(db)) {
+    if (isDemoDb(db)) addDemoPeople(db);
+    return false;
+  }
   if (db.prepare('SELECT COUNT(*) AS n FROM person').get().n > 0) {
     throw new Error('ฐานข้อมูลนี้มีข้อมูลอยู่แต่ไม่มีป้ายเดโม จึงไม่ seed ทับ');
   }

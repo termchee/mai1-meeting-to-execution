@@ -94,7 +94,7 @@ test('HTTP boundary: actor required, forbidden apply refused with an explanation
     assert.match(home.headers.get('content-security-policy'), /default-src 'self'/);
     assert.equal((await call('/../package.json')).status, 404);
     assert.equal((await call('/%2e%2e/src/db.js')).status, 404);
-    assert.equal((await call('/api/ref')).json.people.length, 14);
+    assert.equal((await call('/api/ref')).json.people.length, 38);
     assert.equal((await call('/api/status')).json.sharePoint.enabled, false);
 
     assert.equal((await call('/api/import', { body: { sourceType: 'fixture', fixtureId: 'B' } })).status, 401);

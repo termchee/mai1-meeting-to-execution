@@ -121,5 +121,38 @@ export function seed(db) {
     ]) wi.run(...r, now, now);
     ins('INSERT INTO work_item_kpi (work_item_id, kpi_id, provenance) VALUES (?,?,?)', [['DTY-12', 'K-A1', 'seed']]);
   });
+  addDemoPeople(db);
   return true;
 }
+
+// Extra demo people for longer practice transcripts. All names are invented. Two sub-teams sit under O-PROD so that a
+// meeting imported for O-PROD can match every one of them. Safe to run repeatedly (also on an already-seeded database).
+const EXTRA_ORGS = [['O-IT', 'ทีม IT (เดโม)', 'O-PROD'], ['O-ENG', 'ทีมวิศวกรรม (เดโม)', 'O-PROD']];
+const EXTRA_PEOPLE = {
+  'O-IT': ['โอ๊ต', 'เก่ง', 'แอน', 'กบ', 'นัท', 'จอย', 'ภพ', 'ใบเตย', 'ฝน', 'ส้ม', 'โต', 'บีม', 'หนุ่ม', 'ปาล์ม', 'กอล์ฟ', 'ตูน'],
+  'O-ENG': ['ธีร์', 'กานต์', 'วิชัย', 'ชาติ', 'ใหญ่', 'ต้น', 'ทอง', 'นนท์'],
+};
+// How the existing O-PROD people are also addressed in speech.
+const SPOKEN = { 'U-CHAIR': 'ชัย', 'U-MAC': 'มด', 'U-PM': 'ภูมิ', 'U-MGR': 'มานะ', 'U-PROC': 'พร', 'U-KPI': 'เกด', 'U-MAY2': 'เมย์', 'U-ART2': 'อาร์ต', 'U-MECH': 'เอก' };
+const spoken = (n) => [`พี่${n}`, `น้อง${n}`];
+
+export function addDemoPeople(db) {
+  const org = db.prepare('INSERT OR IGNORE INTO org_unit (id, name, parent_id) VALUES (?,?,?)');
+  const person = db.prepare('INSERT OR IGNORE INTO person (id, display_name, aliases, org_unit_id) VALUES (?,?,?,?)');
+  const getAliases = db.prepare('SELECT aliases FROM person WHERE id = ?');
+  const setAliases = db.prepare('UPDATE person SET aliases = ? WHERE id = ?');
+  tx(db, () => {
+    for (const o of EXTRA_ORGS) org.run(...o);
+    for (const [orgId, names] of Object.entries(EXTRA_PEOPLE)) {
+      names.forEach((n, i) => person.run(`U-${orgId.slice(2)}${String(i + 1).padStart(2, '0')}`, `คุณ${n}`, JSON.stringify(spoken(n)), orgId));
+    }
+    for (const [id, n] of Object.entries(SPOKEN)) {
+      const row = getAliases.get(id);
+      if (!row) continue;
+      const cur = JSON.parse(row.aliases || '[]');
+      const add = [...spoken(n), ...(id === 'U-MECH' ? ['เอก', 'คุณเอก'] : [])].filter((a) => !cur.includes(a));
+      if (add.length) setAliases.run(JSON.stringify([...cur, ...add]), id);
+    }
+  });
+}
+

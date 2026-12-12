@@ -225,8 +225,17 @@ function actionsFor(p, perm, k) {
     if (p.kind === 'create_task') {
       const candIds = p.ownerCandidates.map((c) => c.id);
       const sorted = [...S.ref.people].sort((a, b) => candIds.includes(b.id) - candIds.includes(a.id));
-      ownerSel = h('select', { tid: `owner-${k}` }, opt('', '(เลือกผู้รับผิดชอบ)'), sorted.map((x) => opt(x.id, personLabel(x), x.id === p.ownerId)));
-      fields.push(h('label', { class: 'field' }, 'ผู้รับผิดชอบ', ownerSel));
+      ownerSel = h('select', { tid: `owner-${k}` });
+      // Type-to-filter: matches name, id or team. The chosen person stays listed so a filter never drops the selection.
+      const fill = (q) => {
+        const keep = ownerSel.value || p.ownerId || '';
+        const hit = sorted.filter((x) => !q || x.id === keep || personLabel(x).toLowerCase().includes(q));
+        ownerSel.replaceChildren();
+        put(ownerSel, opt('', hit.length ? `(เลือกผู้รับผิดชอบ · ${hit.length} คน)` : '(ไม่พบชื่อที่ค้นหา)'), hit.map((x) => opt(x.id, personLabel(x), x.id === keep)));
+      };
+      fill('');
+      const ownerQ = h('input', { type: 'search', tid: `owner-q-${k}`, placeholder: 'พิมพ์ค้นหาชื่อหรือทีม', oninput: (e) => fill(e.target.value.trim().toLowerCase()) });
+      fields.push(h('label', { class: 'field' }, 'ผู้รับผิดชอบ', ownerQ, ownerSel));
     }
     const dueIn = h('input', { type: 'date', tid: `due-${k}`, value: (isUpdate ? p.patch.dueDate : p.dueDate) || '' });
     fields.push(h('label', { class: 'field' }, isUpdate ? 'วันส่งใหม่' : 'วันส่ง', dueIn));
