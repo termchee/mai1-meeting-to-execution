@@ -474,7 +474,7 @@ test('the facilitator names any delegator; that person sets executor and due dat
 test('upload: anyone may upload but must name the facilitator, who is told in-app and can then name delegators', async () => {
   const { ingest } = await import('../src/ingest.js');
   const db = freshDb();
-  const meta = { title: 'ประชุมทดสอบผู้นัดประชุม', occurredAt: '2026-12-09T10:00:00+07:00', orgUnitId: 'O-DTY' };
+  const meta = { title: 'ประชุมทดสอบผู้นำประชุม', occurredAt: '2026-12-09T10:00:00+07:00', orgUnitId: 'O-DTY' };
   const text = 'S01 | 00:00:01 | ช่างเอก: ขอให้ตรวจเครื่องอัดลมก่อนวันศุกร์';
   assert.equal(caught(() => ingest(db, { sourceType: 'paste', text, meta }, 'U-MECH'))?.code, 'no_facilitator');
   assert.equal(count(db, 'meeting'), 0);

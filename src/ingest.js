@@ -81,7 +81,7 @@ export function prepareImport(db, input, actorId) {
     text = input.text;
     meta = checkMeta(db, input.meta);
     // Whoever uploads names the facilitator; the facilitator then decides who delegates each item.
-    if (!meta.coordinatorId) throw new AppError(422, 'no_facilitator', 'ต้องเลือกผู้นัดประชุม (Facilitator) ก่อนนำเข้า');
+    if (!meta.coordinatorId) throw new AppError(422, 'no_facilitator', 'ต้องเลือกผู้นำประชุม (Facilitator) ก่อนนำเข้า');
     sourceType = 'paste';
   } else throw new AppError(422, 'bad_source', 'ชนิดแหล่งข้อมูลไม่รองรับ');
 
@@ -173,7 +173,7 @@ export function ingest(db, input, actorId, extraction = null) {
       note: `segments=${segs.length} proposals=${created} dropped=${dropped.length} extractor=${ex.extractor}`,
     });
     if (sourceType === 'paste' && meeting.coordinator_id && meeting.coordinator_id !== actorId) {
-      notify(db, meeting.coordinator_id, 'facilitator_named', null, `${getPerson(db, actorId).display_name} นำเข้า “${meeting.title}” และระบุคุณเป็นผู้นัดประชุม มี ${created} รายการรอคุณกำหนดผู้จ่ายงาน`);
+      notify(db, meeting.coordinator_id, 'facilitator_named', null, `${getPerson(db, actorId).display_name} นำเข้า “${meeting.title}” และระบุคุณเป็นผู้นำประชุม มี ${created} รายการรอคุณกำหนดผู้จ่ายงาน`);
     }
     return {
       duplicate: false, revised, meetingId: meeting.id, revisionId: revId, revision: revNo, created, dropped,

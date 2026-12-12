@@ -109,12 +109,12 @@ async function desktop(browser) {
   await click(page, 'load-fixture-A');
   await page.locator(t('proposal-S01')).waitFor();
   check('AT-02', 'นำเข้า A ได้ข้อเสนอ 4 รายการ', (await count(page, '[data-testid^="proposal-"]')) === 4);
-  check('AT-02', 'S01 งานใหม่ เมย์ ครบกำหนด 2026-12-09', (await attr(page, 'proposal-S01', 'data-kind')) === 'create_task' && /เมย์ \(U-MAY\)/.test(await text(page, 'proposal-S01')) && /2026-12-09/.test(await text(page, 'proposal-S01')));
+  check('AT-02', 'S01 งานใหม่ เมย์ ครบกำหนด 2026-12-09', (await attr(page, 'proposal-S01', 'data-kind')) === 'create_task' && /เมย์/.test(await text(page, 'proposal-S01')) && /2026-12-09/.test(await text(page, 'proposal-S01')));
   check('AT-02', 'S03 แก้ DTY-12 เฉพาะวันส่ง 10 → 11', (await attr(page, 'proposal-S03', 'data-kind')) === 'update_task' && /2026-12-10/.test(await text(page, 'diff-S03')) && /2026-12-11/.test(await text(page, 'diff-S03')));
   check('AT-02', 'S05 เป็นไอเดีย, S06 รอถามเพิ่ม', (await attr(page, 'proposal-S05', 'data-kind')) === 'record_idea' && (await attr(page, 'proposal-S06', 'data-state')) === 'pending_clarification');
   check('AT-02', 'หลักฐานอ้างช่วง S01 และ S02', (await count(page, `${t('proposal-S01')} ${t('evidence-S01')}`)) === 1 && (await count(page, `${t('proposal-S01')} ${t('evidence-S02')}`)) === 1);
   check('AT-02', 'ก่อนยืนยัน จำนวนงานยังเป็น 6', (await apiGet(page, 'work')).length === 6);
-  check('AT-02', 'ผู้นัดประชุม (U-COORD) กดยืนยัน S01 ไม่ได้', await page.locator(t('apply-S01')).isDisabled());
+  check('AT-02', 'ผู้นำประชุม (U-COORD) กดยืนยัน S01 ไม่ได้', await page.locator(t('apply-S01')).isDisabled());
   await setActor(page, 'U-HEAD');
   await nav(page, 'queue');
   check('AT-02', 'คิวของหัวหน้าประชุมมี S01 และ S03', (await count(page, t('proposal-S01'))) === 1 && (await count(page, t('proposal-S03'))) === 1);
@@ -155,7 +155,7 @@ async function desktop(browser) {
   const got = {};
   for (const k of Object.keys(expected)) got[k] = await attr(page, `proposal-${k}`, 'data-reviewer');
   check('AT-03', 'ผู้จ่ายงานของทุกข้อเสนอตรงตามตาราง routing', JSON.stringify(got) === JSON.stringify(expected), JSON.stringify(got));
-  check('AT-03', 'B12 พักที่ผู้นัดประชุม (pending_routing) ไม่ถูกส่งให้ผู้บริหาร', (await attr(page, 'proposal-B12', 'data-state')) === 'pending_routing');
+  check('AT-03', 'B12 พักที่ผู้นำประชุม (pending_routing) ไม่ถูกส่งให้ผู้บริหาร', (await attr(page, 'proposal-B12', 'data-state')) === 'pending_routing');
   await shot(page, '01-inbox-fixture-B', false);
   const queues = {};
   for (const [actor, n] of [['U-CHAIR', 3], ['U-PM', 2], ['U-MGR', 1], ['U-PROC', 2], ['U-KPI', 1], ['U-MAC', 2], ['U-OTHER', 0]]) {
@@ -189,10 +189,10 @@ async function desktop(browser) {
   await page.click(`${t('more-B05')} summary`);
   await page.click(`${t('reroute-box-B05')} summary`);
   await page.selectOption(t('reroute-to-B05'), 'U-OTHER');
-  check('AT-20', 'ผู้นัดประชุมกำหนดผู้จ่ายงานเป็นใครก็ได้ (เลือกคนที่ไม่มีบทบาทในขอบเขต ปุ่มยังกดได้)', !(await page.locator(t('reroute-B05')).isDisabled()) && (await text(page, 'reroute-block-B05')) === '');
+  check('AT-20', 'ผู้นำประชุมกำหนดผู้จ่ายงานเป็นใครก็ได้ (เลือกคนที่ไม่มีบทบาทในขอบเขต ปุ่มยังกดได้)', !(await page.locator(t('reroute-B05')).isDisabled()) && (await text(page, 'reroute-block-B05')) === '');
   const pB05 = await P('B05');
-  check('AT-20', 'ผู้จ่ายงานที่ไม่ใช่ผู้นัดประชุม ส่งต่อให้คนที่ไม่มีบทบาทไม่ได้ (backend ปฏิเสธ)', (await apiPost(page, `proposals/${pB05.id}/redirect`, 'U-PM', { revision: pB05.revision, toPersonId: 'U-OTHER', reason: 'ลองส่งให้คนนอกขอบเขต' })).status === 422);
-  await page.fill(t('reroute-q-B05'), 'U-CHAIR');
+  check('AT-20', 'ผู้จ่ายงานที่ไม่ใช่ผู้นำประชุม ส่งต่อให้คนที่ไม่มีบทบาทไม่ได้ (backend ปฏิเสธ)', (await apiPost(page, `proposals/${pB05.id}/redirect`, 'U-PM', { revision: pB05.revision, toPersonId: 'U-OTHER', reason: 'ลองส่งให้คนนอกขอบเขต' })).status === 422);
+  await page.fill(t('reroute-q-B05'), 'คุณชัย');
   await page.selectOption(t('reroute-to-B05'), 'U-CHAIR');
   await page.fill(t('reroute-why-B05'), 'หัวหน้าประชุมขอดูก่อน');
   check('AT-20', 'เปลี่ยนผู้จ่ายงานในการ์ด: เลือกคนที่มีอำนาจ ปุ่มยืนยันเปิด', !(await page.locator(t('reroute-B05')).isDisabled()));
@@ -470,9 +470,9 @@ async function desktop(browser) {
   const up = await page.inputValue(t('paste-text'));
   check('UX-11', 'อัปโหลด .vtt แล้วได้ข้อความทีละบรรทัดพร้อมเวลาและผู้พูด และเติมชื่อประชุมจากชื่อไฟล์', up === 'S01 | 00:00:01 | หัวหน้าประชุม: ตกลงให้สรุปผล\nS02 | 00:00:03 | อาร์ต: รับครับ' && (await page.inputValue(t('paste-title'))) === 'ประชุมทดลอง', up);
   const auto = await page.evaluate((ids) => ids.map((id) => document.querySelector(`[data-testid="${id}"]`)).map((el) => [(el.matches('select,input') ? el : el.querySelector('select')).value, (el.matches('select,input') ? el : el.querySelector('select')).classList.contains('autofilled')]), ['paste-date', 'paste-coordinator', 'paste-project']);
-  check('UX-12', 'อัปโหลดแล้วเติมวันประชุมให้พร้อมบอกที่มา ส่วนผู้นัดประชุมและโปรเจกต์ที่ไม่มีหลักฐานปล่อยว่าง', /^\d{4}-\d{2}-\d{2}$/.test(auto[0][0]) && auto[0][1] && auto[1][0] === '' && auto[2][0] === '' && /เติมให้อัตโนมัติ .*วันประชุม \(/.test(await page.textContent(t('paste-autofill-note'))) && !/ผู้นัดประชุม \(/.test(await page.textContent(t('paste-autofill-note'))), JSON.stringify(auto));
+  check('UX-12', 'อัปโหลดแล้วเติมวันประชุมให้พร้อมบอกที่มา ส่วนผู้นำประชุมและโปรเจกต์ที่ไม่มีหลักฐานปล่อยว่าง', /^\d{4}-\d{2}-\d{2}$/.test(auto[0][0]) && auto[0][1] && auto[1][0] === '' && auto[2][0] === '' && /เติมให้อัตโนมัติ .*วันประชุม \(/.test(await page.textContent(t('paste-autofill-note'))) && !/ผู้นำประชุม \(/.test(await page.textContent(t('paste-autofill-note'))), JSON.stringify(auto));
   const noFac = await clickExpectError(page, 'paste-submit');
-  check('UX-12', 'นำเข้าไม่ได้จนกว่าคนอัปโหลดจะเลือกผู้นัดประชุม (Facilitator)', /ผู้นัดประชุม/.test(noFac) && (await apiGet(page, 'meetings')).length === meetingsBeforeUpload, noFac);
+  check('UX-12', 'นำเข้าไม่ได้จนกว่าคนอัปโหลดจะเลือกผู้นำประชุม (Facilitator)', /ผู้นำประชุม/.test(noFac) && (await apiGet(page, 'meetings')).length === meetingsBeforeUpload, noFac);
   await page.selectOption(t('paste-org'), 'O-OTHER');
   await page.fill(t('paste-text'), up + '\nS03 | 00:00:07 | คุณชัย: งานของ P-ROUTE เลื่อนไปก่อน');
   await page.click(t('paste-autofill'));
@@ -499,10 +499,50 @@ async function desktop(browser) {
   await click(page, 'manual-submit');
   const man = await page.locator('[data-testid^="proposal-MAN-"]').first();
   const manKey = (await man.getAttribute('data-testid')).replace('proposal-', '');
-  check('AT-19', 'สร้างข้อเสนอด้วยมือได้ มีหลักฐาน และยังไม่มีผู้จ่ายงานจนกว่าผู้นัดประชุมจะเลือก (ไฟล์ที่อัปโหลดไม่ส่งอัตโนมัติ)', (await man.getAttribute('data-state')) === 'pending_routing' && (await count(page, t(`no-delegator-${manKey}`))) === 1 && /สร้างด้วยมือ/.test(await man.textContent()) && (await count(page, t('evidence-L001'))) === 1);
+  check('AT-19', 'สร้างข้อเสนอด้วยมือได้ มีหลักฐาน และยังไม่มีผู้จ่ายงานจนกว่าผู้นำประชุมจะเลือก (ไฟล์ที่อัปโหลดไม่ส่งอัตโนมัติ)', (await man.getAttribute('data-state')) === 'pending_routing' && (await count(page, t(`no-delegator-${manKey}`))) === 1 && /สร้างด้วยมือ/.test(await man.textContent()) && (await count(page, t('evidence-L001'))) === 1);
   await page.selectOption(t(`reroute-to-${manKey}`), 'U-PM');
   await click(page, `reroute-${manKey}`);
-  check('FAC', 'ผู้นัดประชุมเลือกผู้จ่ายงานของรายการนั้น แล้วรายการไปรอที่คนนั้น', (await man.getAttribute('data-reviewer')) === 'U-PM' && (await man.getAttribute('data-state')) === 'pending_review' && (await count(page, t(`no-delegator-${manKey}`))) === 0);
+  check('FAC', 'ผู้นำประชุมเลือกผู้จ่ายงานของรายการนั้น แล้วรายการไปรอที่คนนั้น', (await man.getAttribute('data-reviewer')) === 'U-PM' && (await man.getAttribute('data-state')) === 'pending_review' && (await count(page, t(`no-delegator-${manKey}`))) === 0);
+  // ---- P1: one "waiting on me" list, bulk delegator, fewer tabs, no employee codes
+  check('P1', 'รายการบอกว่ารอใคร: หลังเลือกผู้จ่ายงาน รายการรอคนนั้นใส่ผู้รับผิดชอบงานและวันส่ง', (await attr(page, `waiting-${manKey}`, 'data-who')) === 'U-PM' && /ใส่ผู้รับผิดชอบงานและวันส่ง/.test(await text(page, `waiting-${manKey}`)));
+  for (const title of ['งานทดสอบหลายรายการ ก', 'งานทดสอบหลายรายการ ข', 'งานทดสอบหลายรายการ ค']) {
+    await page.selectOption(t('manual-kind'), 'create_task');
+    await page.fill(t('manual-title'), title);
+    await page.check(t('manual-seg-L001'));
+    await click(page, 'manual-submit');
+  }
+  const bulkKeys = await page.locator('[data-testid^="bulk-pick-"]').evaluateAll((els) => els.map((e) => e.dataset.testid.replace('bulk-pick-', '')));
+  check('P1', 'ผู้นำประชุมเห็นกล่องกำหนดผู้จ่ายงานทีละหลายรายการ และปุ่มยังกดไม่ได้จนกว่าจะเลือกรายการและคน', bulkKeys.length === 3 && (await page.locator(t('bulk-assign')).isDisabled()) && /รอคุณ: เลือกผู้จ่ายงาน/.test(await text(page, `waiting-${bulkKeys[0]}`)), bulkKeys.join(','));
+  await nav(page, 'home');
+  const mtgNow = (await apiGet(page, 'meetings'))[0].id;
+  check('P1', 'หน้าแรกเป็นรายการ "รอฉันทำ": รวมรายการที่ต้องเลือกผู้จ่ายงานเป็นแถวเดียวต่อการประชุม มีปุ่มเดียว และตัวเลขขึ้นบนแท็บ', /3 รายการ/.test(await text(page, `todo-route-${mtgNow}`)) && (await count(page, `${t(`todo-route-${mtgNow}`)} a.btn`)) === 1 && Number(await text(page, 'todo-count')) >= 3, await text(page, 'home-todo'));
+  await shot(page, '15-todo-home');
+  await click(page, `todo-route-${mtgNow}-go`);
+  await page.locator(t('bulk-route')).waitFor();
+  await page.check(t('bulk-all'));
+  await page.uncheck(t(`bulk-pick-${bulkKeys[2]}`));
+  await page.fill(t('bulk-q'), 'คุณชัย');
+  await page.selectOption(t('bulk-to'), 'U-CHAIR');
+  check('P1', 'ปุ่มบอกจำนวนที่เลือก (2 จาก 3)', /2 รายการ/.test(await text(page, 'bulk-assign')) && !(await page.locator(t('bulk-assign')).isDisabled()));
+  await shot(page, '16-bulk-delegator');
+  await click(page, 'bulk-assign');
+  const afterBulk = (await apiGet(page, `meetings/${mtgNow}`)).proposals.filter((x) => bulkKeys.includes(x.draftKey));
+  check('P1', 'กดครั้งเดียว: 2 รายการที่เลือกไปรอคุณชัย อีก 1 รายการยังรอผู้นำประชุม และกล่องหลายรายการหายเมื่อเหลือรายการเดียว', afterBulk.filter((x) => x.reviewerId === 'U-CHAIR' && x.state === 'pending_review').length === 2 && afterBulk.filter((x) => x.state === 'pending_routing').length === 1 && (await count(page, t('bulk-route'))) === 0 && /2 รายการ/.test(await flashOk(page)), JSON.stringify(afterBulk.map((x) => [x.draftKey, x.state, x.reviewerId])));
+  const bulkAudit = (await apiGet(page, 'audit?limit=50')).filter((a) => a.action === 'redirect' && afterBulk.some((x) => x.id === a.proposalId));
+  check('P1', 'การกำหนดหลายรายการถูกเก็บประวัติแยกทีละรายการ', bulkAudit.length === 2, String(bulkAudit.length));
+  await setActor(page, 'U-CHAIR');
+  await nav(page, 'home');
+  check('P1', 'ผู้จ่ายงานเห็นงานที่รอตัวเองในหน้าแรก พร้อมปุ่มเดียวพาไปใส่คนทำและวันส่ง', (await count(page, `${t(`todo-${bulkKeys[0]}`)} a.btn`)) === 1 && /ใส่ผู้รับผิดชอบงานและวันส่ง/.test(await text(page, `todo-${bulkKeys[0]}`)));
+  await click(page, `todo-${bulkKeys[0]}-go`);
+  check('P1', 'ปุ่มพาไปหน้ารายการที่รอ และแท็บ "รอฉันทำ" ยังสว่างอยู่', (await count(page, t(`owner-${bulkKeys[0]}`))) === 1 && /on/.test(await attr(page, 'tab-home', 'class')));
+  const tabsShown = await page.locator('#nav a').evaluateAll((els) => els.map((e) => e.dataset.testid));
+  check('P1', 'แท็บหลักเหลือ 4 แท็บ ที่เหลืออยู่หลังปุ่ม "เพิ่มเติม"', tabsShown.join(',') === 'tab-home,tab-import,tab-inbox,tab-work' && (await count(page, t('tab-more'))) === 1, tabsShown.join(','));
+  await click(page, 'tab-more');
+  check('P1', 'กด "เพิ่มเติม" แล้วเห็นเป้าหมาย & KPI ติดตาม ประวัติ (ไม่มีแท็บผู้ดูแลระบบสำหรับคนที่ไม่ใช่ admin)', (await count(page, t('tab-context'))) === 1 && (await count(page, t('tab-followup'))) === 1 && (await count(page, t('tab-audit'))) === 1 && (await count(page, t('tab-admin'))) === 0);
+  await click(page, 'tab-more');
+  const labels = await page.locator(`${t('actor-select')} option`).evaluateAll((els) => els.map((e) => e.textContent).join('|'));
+  check('P1', 'รายชื่อให้เลือกไม่แสดงรหัสพนักงาน', !/U-[A-Z]/.test(labels) && /คุณชัย/.test(labels), labels.slice(0, 80));
+  await setActor(page, 'U-MAC');
 
   // ---- AT-05 in the browser: no date is invented for the manual task
   await setActor(page, 'U-PM');
@@ -552,7 +592,7 @@ async function desktop(browser) {
   check('AT-07', 'transcript ฉบับแก้ไข (รหัสแหล่งเดิม เนื้อหาใหม่) → เป็นฉบับที่ 2 ติดธงให้ตรวจทาน ไม่สร้างการประชุมใหม่', m2.revisions.length === 2 && m2.revisions[1].importState === 'revised_needs_review' && m2.revisions[0].importState === 'superseded' && /ฉบับแก้ไข/.test(await text(page, 'meeting-header')));
   check('AT-07', 'งานที่บันทึกแล้วไม่ถูกแก้อัตโนมัติ และรายการค้างต้องตรวจทานใหม่อย่างชัดแจ้ง', JSON.stringify(await apiGet(page, 'work')) === snapshot && /บันทึกประชุม ?ต้นทางถูกแก้ไข/.test(await text(page, 'reasons-B12')));
   await click(page, 'ack-B12');
-  check('AT-07', 'ผู้นัดประชุมยืนยันการตรวจทานแล้ว ธงหายและมีบันทึกในประวัติ', !/บันทึกประชุม ?ต้นทางถูกแก้ไข/.test(await text(page, 'reasons-B12')) && (await apiGet(page, `audit?proposalId=${(await P('B12')).id}`)).some((e) => e.action === 'ack_source_revision'));
+  check('AT-07', 'ผู้นำประชุมยืนยันการตรวจทานแล้ว ธงหายและมีบันทึกในประวัติ', !/บันทึกประชุม ?ต้นทางถูกแก้ไข/.test(await text(page, 'reasons-B12')) && (await apiGet(page, `audit?proposalId=${(await P('B12')).id}`)).some((e) => e.action === 'ack_source_revision'));
 
   // ---- AT-20 reject / defer through the UI (fixture A leftovers)
   await setActor(page, 'U-COORD');
@@ -639,8 +679,8 @@ async function desktop(browser) {
     await click(page, `reroute-${sk}`);
     const now = await P(sk);
     const mine = (await page.evaluate(async (id) => (await fetch(`/api/meetings/${id}`, { headers: { 'X-Demo-Actor': 'U-IT04' } })).json(), mtg.id)).proposals.find((x) => x.draftKey === sk);
-    check('FAC', 'ผู้นัดประชุมกำหนดผู้จ่ายงานให้รายการที่ไม่มีผู้มีอำนาจ แล้วคนนั้นกำหนดผู้รับผิดชอบงาน/วันส่งได้', wasOpen && now.reviewerId === 'U-IT04' && now.state !== 'pending_routing' && mine.permissions.canAssign === true, `${sk} ${now.state}`);
-  } else check('FAC', 'ผู้นัดประชุมกำหนดผู้จ่ายงานให้รายการที่ไม่มีผู้มีอำนาจ', false, 'ไม่มีรายการค้างให้ทดสอบ');
+    check('FAC', 'ผู้นำประชุมกำหนดผู้จ่ายงานให้รายการที่ไม่มีผู้มีอำนาจ แล้วคนนั้นกำหนดผู้รับผิดชอบงาน/วันส่งได้', wasOpen && now.reviewerId === 'U-IT04' && now.state !== 'pending_routing' && mine.permissions.canAssign === true, `${sk} ${now.state}`);
+  } else check('FAC', 'ผู้นำประชุมกำหนดผู้จ่ายงานให้รายการที่ไม่มีผู้มีอำนาจ', false, 'ไม่มีรายการค้างให้ทดสอบ');
   await nav(page, 'import');
   const needTick = await clickExpectError(page, 'reset-demo');
   check('AT-23', 'ล้างข้อมูลเดโมต้องติ๊กยืนยันก่อน และระบุชัดว่าเป็นฐานเดโม', /ติ๊กยืนยัน/.test(needTick) && (await apiGet(page, 'ref')).demo.database_kind === 'demo-sandbox');
@@ -672,7 +712,7 @@ async function mobile(browser) {
   check('AT-25', 'มือถือ: Inbox แสดงข้อเสนอครบ 11 และหลักฐานอ่านได้ในจอ', (await count(page, '[data-testid^="proposal-B"]')) === 11 && await page.locator(`${t('proposal-B05')} ${t('evidence-B05')}`).isVisible());
   await page.screenshot({ path: resolve(SHOTS, '06-mobile-inbox.png') });
   await setActor(page, 'U-PM');
-  await settle(page, async () => page.tap(t('tab-queue')));
+  await nav(page, 'queue');
   overflow.queue = await noOverflow(page);
   check('AT-25', 'มือถือ: ช่องเลือกผู้รับผิดชอบงาน วันส่ง และปุ่มยืนยัน/ปฏิเสธ อยู่ในจอ ไม่ถูกซ่อน', (await fits('owner-B05')) && (await fits('due-B05')) && (await fits('save-assign-B05')) && (await fits('apply-B05')) && (await fits('apply-B03')));
   await page.locator(t('owner-B05')).scrollIntoViewIfNeeded();
@@ -686,7 +726,7 @@ async function mobile(browser) {
   check('AT-25', 'มือถือ: assign และยืนยันได้จริง (B05 → งานใหม่ของ U-ART2, B03 → W-ROUTE-12 เลื่อนเป็น 11 ธ.ค.)', work.find((w) => w.id === 'W-ROUTE-13')?.ownerId === 'U-ART2' && work.find((w) => w.id === 'W-ROUTE-12').dueDate === '2026-12-11');
   await page.tap(`${t('more-B05')} summary`).catch(() => {});
   for (const tab of ['work', 'context', 'followup', 'audit']) {
-    await settle(page, async () => page.tap(t(`tab-${tab}`)));
+    await nav(page, tab);
     overflow[tab] = await noOverflow(page);
   }
   await settle(page, async () => page.tap(t('tab-work')));

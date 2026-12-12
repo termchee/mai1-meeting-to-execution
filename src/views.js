@@ -285,10 +285,16 @@ export function followUp(db, asOf, orgUnitId, actorId) {
 /** What the home page shows one person: their review queue size, their open work and their in-app notices. */
 export function home(db, actorId, today) {
   const mine = workList(db, { ownerId: actorId }).filter((w) => w.status !== 'done');
+  const waiting = queue(db, actorId);
   const notices = all(db, 'SELECT * FROM notification WHERE person_id = ? ORDER BY id DESC LIMIT 30', actorId ?? '')
     .map((n) => ({ id: n.id, kind: n.kind, workItemId: n.work_item_id, text: n.text, at: n.created_at, read: !!n.read_at }));
   return {
-    queueCount: queue(db, actorId).length,
+    queueCount: waiting.length,
+    // One line per proposal waiting on this person, with the single step it needs next.
+    todo: waiting.map((p) => ({
+      id: p.id, draftKey: p.draftKey, title: p.title, kind: p.kind, meetingId: p.meetingId, meetingTitle: p.meetingTitle,
+      step: p.state === 'pending_routing' ? 'route' : p.state === 'pending_clarification' ? 'clarify' : p.permissions.canApply ? 'confirm' : 'assign',
+    })),
     work: mine.map((w) => ({ ...w, overdue: !!(w.dueDate && isIsoDate(today) && w.dueDate < today) })),
     toReview: workList(db, {}).filter((w) => w.status === 'review' && w.delegatorId === actorId),
     // Direct reports and their unfinished work, for a supervisor.

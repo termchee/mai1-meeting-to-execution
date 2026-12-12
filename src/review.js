@@ -44,7 +44,7 @@ export function permissions(db, meeting, p, actorId) {
   let applyBlock = null;
   if (!open) applyBlock = 'รายการนี้ปิดแล้ว';
   else if (p.kind === 'ask_clarification') applyBlock = 'รายการนี้ยังเป็นคำถาม ต้องระบุรายละเอียดและเปลี่ยนเป็นงาน/ข้อตกลงก่อน';
-  else if (p.state !== 'pending_review') applyBlock = 'ยังไม่มีผู้จ่ายงาน ผู้นัดประชุมต้องกด “กำหนดผู้จ่ายงาน” ด้านล่างก่อน';
+  else if (p.state !== 'pending_review') applyBlock = 'ยังไม่มีผู้จ่ายงาน ผู้นำประชุมต้องกด “กำหนดผู้จ่ายงาน” ด้านล่างก่อน';
   else if (!isReviewer) applyBlock = `ผู้จ่ายงานคือ ${name(db, p.reviewer_id)} ไม่ใช่ผู้ใช้ที่เลือกอยู่`;
   else if (!auth) applyBlock = 'บทบาทของผู้ใช้ที่เลือกไม่มีอำนาจยืนยันรายการในขอบเขตนี้';
   else if (reasons.length) applyBlock = `ยังไม่พร้อมยืนยัน: ${reasons.map((r) => REASON_TEXT[r] || r).join(' · ')}`;
@@ -214,7 +214,7 @@ export function redirect(db, id, revision, actorId, { toPersonId, reason } = {})
     requireRevision(p, revision);
     if (!permissions(db, meeting, p, actorId).canRedirect) throw new AppError(403, 'forbidden', 'ผู้ใช้ที่เลือกไม่มีสิทธิ์ส่งต่อรายการนี้');
     const byFacilitator = isCoordinator(db, meeting, actorId) || isMeetingOwner(db, meeting, actorId);
-    const why = String(reason || '').trim() || (byFacilitator ? 'ผู้นัดประชุมกำหนดผู้จ่ายงาน' : '');
+    const why = String(reason || '').trim() || (byFacilitator ? 'ผู้นำประชุมกำหนดผู้จ่ายงาน' : '');
     if (why.length < 3 || why.length > 500) throw new AppError(422, 'bad_reason', 'ต้องระบุเหตุผลในการส่งต่อ');
     const to = getPerson(db, String(toPersonId));
     if (!to || !to.active) throw new AppError(422, 'bad_person', 'ไม่พบผู้จ่ายงานที่เลือก');
@@ -414,9 +414,9 @@ function applyInTx(db, { proposalId, revision, idempotencyKey }, actorId) {
   requireOpen(p);
   requireRevision(p, revision);
   if (p.kind === 'ask_clarification') fail(422, 'not_ready', 'รายการนี้ยังเป็นคำถาม ยืนยันไม่ได้');
-  if (p.state !== 'pending_review') fail(409, 'not_routed', 'รายการนี้ยังไม่มีผู้จ่ายงาน ผู้นัดประชุมต้องกำหนดก่อน');
+  if (p.state !== 'pending_review') fail(409, 'not_routed', 'รายการนี้ยังไม่มีผู้จ่ายงาน ผู้นำประชุมต้องกำหนดก่อน');
   if (p.reviewer_id !== actorId || !hasAuthority(db, meeting, p, actorId)) {
-    const need = authorityOptions(p).map((o) => `${ROLE_LABEL[o.role]} ของ ${o.scopeId}`).join(' / ') || 'ผู้นัดประชุม';
+    const need = authorityOptions(p).map((o) => `${ROLE_LABEL[o.role]} ของ ${o.scopeId}`).join(' / ') || 'ผู้นำประชุม';
     fail(403, 'forbidden', `${name(db, actorId)} ไม่มีอำนาจยืนยันรายการนี้ ผู้จ่ายงานคือ ${name(db, p.reviewer_id)} (${need})`);
   }
   const reasons = computeReasons(p);
@@ -498,7 +498,7 @@ export function manualDraft(db, meetingId, actorId, body) {
     const meeting = db.prepare('SELECT * FROM meeting WHERE id = ?').get(String(meetingId));
     if (!meeting) throw new AppError(404, 'not_found', 'ไม่พบการประชุมนี้');
     if (!(isCoordinator(db, meeting, actorId) || isMeetingOwner(db, meeting, actorId))) {
-      throw new AppError(403, 'forbidden', 'เฉพาะผู้นัดประชุมหรือเจ้าของการประชุมเท่านั้นที่สร้างข้อเสนอด้วยมือได้');
+      throw new AppError(403, 'forbidden', 'เฉพาะผู้นำประชุมหรือเจ้าของการประชุมเท่านั้นที่สร้างข้อเสนอด้วยมือได้');
     }
     const rev = db.prepare('SELECT * FROM meeting_revision WHERE meeting_id = ? ORDER BY revision DESC LIMIT 1').get(meeting.id);
     const b = body && typeof body === 'object' ? body : {};
