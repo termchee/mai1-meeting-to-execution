@@ -10,7 +10,7 @@ const REQUEST_KINDS = ['create_routine_request', 'change_routine_request', 'chan
 
 export const ROLE_LABEL = {
   facilitator_assigned: 'ผู้นำประชุมกำหนดให้เป็นผู้จ่ายงาน',
-  meeting_owner: 'Meeting Owner', mac: 'ผู้นำประชุม (Facilitator)', decision_owner: 'Decision Owner',
+  meeting_owner: 'Meeting Owner', mac: 'ผู้นำประชุม', decision_owner: 'Decision Owner',
   project_owner: 'Project Owner', department_manager: 'Department Manager', process_owner: 'Process Owner',
   kpi_authority: 'KPI Approval Authority', project_approval: 'Project Approval Authority',
 };

@@ -81,7 +81,7 @@ export function prepareImport(db, input, actorId) {
     text = input.text;
     meta = checkMeta(db, input.meta);
     // Whoever uploads names the facilitator; the facilitator then decides who delegates each item.
-    if (!meta.coordinatorId) throw new AppError(422, 'no_facilitator', 'ต้องเลือกผู้นำประชุม (Facilitator) ก่อนนำเข้า');
+    if (!meta.coordinatorId) throw new AppError(422, 'no_facilitator', 'ต้องเลือกผู้นำประชุม ก่อนนำเข้า');
     sourceType = 'paste';
   } else throw new AppError(422, 'bad_source', 'ชนิดแหล่งข้อมูลไม่รองรับ');
 

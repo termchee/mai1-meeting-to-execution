@@ -477,7 +477,7 @@ async function desktop(browser) {
   const auto = await page.evaluate((ids) => ids.map((id) => document.querySelector(`[data-testid="${id}"]`)).map((el) => [(el.matches('select,input') ? el : el.querySelector('select')).value, (el.matches('select,input') ? el : el.querySelector('select')).classList.contains('autofilled')]), ['paste-date', 'paste-coordinator', 'paste-project']);
   check('UX-12', 'อัปโหลดแล้วเติมวันประชุมให้พร้อมบอกที่มา ส่วนผู้นำประชุมและโปรเจกต์ที่ไม่มีหลักฐานปล่อยว่าง', /^\d{4}-\d{2}-\d{2}$/.test(auto[0][0]) && auto[0][1] && auto[1][0] === '' && auto[2][0] === '' && /เติมให้อัตโนมัติ .*วันประชุม \(/.test(await page.textContent(t('paste-autofill-note'))) && !/ผู้นำประชุม \(/.test(await page.textContent(t('paste-autofill-note'))), JSON.stringify(auto));
   const noFac = await clickExpectError(page, 'paste-submit');
-  check('UX-12', 'นำเข้าไม่ได้จนกว่าคนอัปโหลดจะเลือกผู้นำประชุม (Facilitator)', /ผู้นำประชุม/.test(noFac) && (await apiGet(page, 'meetings')).length === meetingsBeforeUpload, noFac);
+  check('UX-12', 'นำเข้าไม่ได้จนกว่าคนอัปโหลดจะเลือกผู้นำประชุม', /ผู้นำประชุม/.test(noFac) && (await apiGet(page, 'meetings')).length === meetingsBeforeUpload, noFac);
   await page.selectOption(t('paste-org'), 'O-OTHER');
   await page.fill(t('paste-text'), up + '\nS03 | 00:00:07 | คุณชัย: งานของ P-ROUTE เลื่อนไปก่อน');
   await page.click(t('paste-autofill'));
@@ -551,7 +551,44 @@ async function desktop(browser) {
   await click(page, 'tab-more');
   const labels = await page.locator(`${t('actor-select')} option`).evaluateAll((els) => els.map((e) => e.textContent).join('|'));
   check('P1', 'รายชื่อให้เลือกไม่แสดงรหัสพนักงาน', !/U-[A-Z]/.test(labels) && /คุณชัย/.test(labels), labels.slice(0, 80));
+  // ---- P3: first-use guide, role-based tabs, Word upload, side panel, one list, meeting progress
+  await setActor(page, 'U-MECH');
+  await nav(page, 'home');
+  const mechTabs = await page.locator('#nav a').evaluateAll((els) => els.map((e) => e.dataset.testid).join(','));
+  check('P3', 'คนที่ไม่มีส่วนในการจ่ายงานไม่เห็นแท็บร่างจากประชุม และเห็นคำแนะนำ 3 ขั้นสำหรับคนทำงาน', mechTabs === 'tab-home,tab-import,tab-work' && (await count(page, `${t('guide')} .step`)) === 3 && /ดูงานของคุณ/.test(await text(page, 'guide')), mechTabs);
+  await click(page, 'guide-close');
+  check('P3', 'กด "เข้าใจแล้ว" คำแนะนำหายและไม่กลับมาเมื่อเปิดหน้าใหม่', (await count(page, t('guide'))) === 0 && (await nav(page, 'home'), (await count(page, t('guide'))) === 0));
+  await nav(page, 'import');
+  const docx = await page.evaluate(async () => {
+    const enc = new TextEncoder();
+    const xml = enc.encode('<w:document><w:body><w:p><w:r><w:t>ช่างเอก 0:05</w:t></w:r></w:p><w:p><w:r><w:t>ขอให้ตรวจปั๊มน้ำก่อนวันศุกร์</w:t></w:r></w:p></w:body></w:document>');
+    const name = enc.encode('word/document.xml');
+    const u16 = (n) => [n & 255, n >> 8]; const u32 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+    const local = [...u32(0x04034b50), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...u32(xml.length), ...u32(xml.length), ...u16(name.length), 0, 0];
+    const central = [...u32(0x02014b50), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...u32(xml.length), ...u32(xml.length), ...u16(name.length), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...u32(0)];
+    const off = local.length + name.length + xml.length;
+    const end = [...u32(0x06054b50), 0, 0, 0, 0, 1, 0, 1, 0, ...u32(central.length + name.length), ...u32(off), 0, 0];
+    return [...local, ...name, ...xml, ...central, ...name, ...end];
+  });
+  await page.setInputFiles(t('paste-file'), { name: 'ประชุมซ่อมบำรุง.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from(docx) });
+  await page.waitForFunction((sel) => document.querySelector(sel).value.length > 0, t('paste-text'));
+  check('P3', 'อัปโหลดไฟล์ Word (.docx) ได้: ข้อความถูกอ่านในเบราว์เซอร์เป็นบรรทัด และมีพื้นที่ลากไฟล์มาวาง', (await page.inputValue(t('paste-text'))) === 'ช่างเอก 0:05\nขอให้ตรวจปั๊มน้ำก่อนวันศุกร์' && /\.docx/.test(await text(page, 'paste-drop')) && /2 บรรทัด/.test(await text(page, 'paste-file-note')), await page.inputValue(t('paste-text')));
+  await setActor(page, 'U-MAC');
+  await nav(page, `inbox/${mtgNow}`);
+  check('P3', 'หัวการประชุมบอกความคืบหน้า: ทั้งหมดกี่รายการ ยังเป็นร่างกี่รายการ ยืนยันแล้วกี่รายการ', /ทั้งหมด 4 รายการ · ยังเป็นร่าง 4 · ยืนยันแล้ว 0/.test(await text(page, 'meeting-progress')), await text(page, 'meeting-progress'));
+  await nav(page, 'work');
+  check('P3', 'แท็บงานแสดงร่างที่ยังไม่ยืนยันไว้เหนือรายการงาน พร้อมบอกว่ารอใคร', (await count(page, `${t('work-drafts')} [data-testid^="draft-"]`)) >= 3 && /รอคุณ/.test(await text(page, `draft-${bulkKeys[2]}`)) && /รอ คุณชัย/.test(await text(page, `draft-${bulkKeys[0]}`)), await text(page, 'work-drafts'));
+  const anyWork = (await page.evaluate(async () => (await fetch('/api/work?scope=all', { headers: { 'X-Demo-Actor': 'U-ADMIN' } })).json())).find((w) => w.status !== 'done');
+  await setActor(page, anyWork.ownerId);
+  await nav(page, 'work');
+  const firstWork = `work-${anyWork.id}`;
+  await settle(page, () => page.click(`${t(firstWork)} a.link`));
+  check('P3', 'เปิดงานเป็นแผงด้านข้างทับรายการเดิม', (await count(page, `${t('work-drawer')} ${t('work-detail')}`)) === 1 && (await count(page, `.behind[inert] ${t('work-count')}`)) === 1);
+  await shot(page, '20-work-drawer', false);
+  await settle(page, () => page.keyboard.press('Escape'));
+  check('P3', 'กด Esc แล้วแผงปิด กลับมาที่รายการงานเดิม', (await count(page, t('work-drawer'))) === 0 && (await count(page, t('work-count'))) === 1);
   // ---- P2: one table for owner + due date, compact cards, fewer kinds
+  await setActor(page, 'U-CHAIR');
   await nav(page, 'queue');
   check('P2', 'ผู้จ่ายงานเห็นตารางเดียวสำหรับใส่คนทำและวันส่งของงานใหม่ทุกใบที่รอ', (await count(page, `${t('batch-table')} tbody tr`)) === 2 && /2 รายการ/.test(await text(page, 'batch-confirm')));
   await click(page, 'batch-confirm');

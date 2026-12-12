@@ -493,3 +493,32 @@ test('upload: anyone may upload but must name the facilitator, who is told in-ap
   const q = review.redirect(db, kept.id, kept.revision, 'U-IT04', { toPersonId: 'U-HEAD' });
   assert.deepEqual([q.reviewer_id, q.state], ['U-HEAD', 'pending_review']);
 });
+
+test('one list and in-app reminders: drafts sit beside work, stalled items surface for the right person, and nothing is sent anywhere', async () => {
+  const { ingest } = await import('../src/ingest.js');
+  const views = await import('../src/views.js');
+  const db = freshDb();
+  const r = ingest(db, { sourceType: 'paste', text: 'S01 | 00:00:01 | ช่างเอก: ขอให้ตรวจเครื่องอัดลมก่อนวันศุกร์',
+    meta: { title: 'ประชุมทดสอบรายการเดียว', occurredAt: '2026-12-09T10:00:00+07:00', orgUnitId: 'O-PROD', coordinatorId: 'U-IT04', delegation: 'facilitator' } }, 'U-MECH');
+  const d = review.manualDraft(db, r.meetingId, 'U-IT04', { kind: 'create_task', title: 'ตรวจเครื่องอัดลม', segKeys: ['S01'] });
+  // A person with no part in handing work out is not shown the drafts pages; the facilitator is.
+  assert.equal(views.home(db, 'U-MECH', '2026-12-12').seesDrafts, false);
+  assert.equal(views.home(db, 'U-IT04', '2026-12-12').seesDrafts, true);
+  assert.deepEqual(views.drafts(db, 'U-IT04').map((x) => [x.title, x.state, x.waitingId]), [['ตรวจเครื่องอัดลม', 'pending_routing', 'U-IT04']]);
+  assert.equal(views.drafts(db, 'U-MECH').length, 0);
+  assert.deepEqual(views.meetingDetail(db, r.meetingId, 'U-IT04').progress, { total: 1, drafts: 1, confirmed: 0, dropped: 0, work: 0, workDone: 0 });
+  // Fresh today: no reminder. Three days on, the facilitator is reminded; after a delegator is named, the stall is reported to the facilitator.
+  const today = new Date().toISOString().slice(0, 10);
+  const later = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+  assert.equal(views.home(db, 'U-IT04', today).nudges.length, 0);
+  assert.deepEqual(views.home(db, 'U-IT04', later).nudges.map((n) => n.kind), ['waiting_on_me']);
+  review.redirect(db, d.id, d.revision, 'U-IT04', { toPersonId: 'U-MGR' });
+  assert.deepEqual(views.home(db, 'U-IT04', later).nudges.map((n) => n.kind), ['stalled_draft']);
+  assert.equal(views.home(db, 'U-MGR', later).nudges.filter((n) => n.kind === 'waiting_on_me').length, 1);
+  assert.equal(views.drafts(db, 'U-MGR')[0].waitingId, 'U-MGR');
+  // A report's work three days late goes up to the supervisor.
+  const w = db.prepare("SELECT w.id, o.supervisor_id AS boss FROM work_item w JOIN person o ON o.id = w.owner_id WHERE w.status <> 'done' AND w.due_date IS NOT NULL AND o.supervisor_id IS NOT NULL ORDER BY w.due_date LIMIT 1").get();
+  assert.ok(w);
+  assert.ok(views.home(db, w.boss, '2027-06-01').nudges.some((n) => n.kind === 'team_late' && n.href === `work/${w.id}`));
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM notification WHERE kind LIKE 'nudge%'").get().n, 0);
+});

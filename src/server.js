@@ -81,6 +81,7 @@ async function api(db, req, url, actorId, live) {
         return m;
       }
       case 'queue': return views.queue(db, actorId);
+      case 'drafts': return views.drafts(db, actorId);
       case 'work': {
         if (path[1]) {
           const w = views.workDetail(db, path[1], actorId);

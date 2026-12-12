@@ -203,7 +203,29 @@ export function meetingDetail(db, id, actorId) {
     segments[r.id] = [...segMap.values()].map((s) => ({ seg: s.seg_key, ts: s.ts, speaker: s.speaker_label, text: s.text }));
     for (const p of all(db, 'SELECT * FROM proposal WHERE meeting_revision_id = ? ORDER BY id', r.id).map(parseProposal)) proposals.push(proposalView(db, p, actorId, segMap));
   }
-  return { ...row, segments, proposals };
+  // Where this meeting's items stand: still drafts, turned into work, and how much of that work is finished.
+  const made = proposals.filter((p) => p.resultType === 'work_item' && p.resultId).map((p) => one(db, 'SELECT status FROM work_item WHERE id = ?', p.resultId)).filter(Boolean);
+  const progress = {
+    total: proposals.length, drafts: proposals.filter((p) => String(p.state).startsWith('pending')).length,
+    confirmed: proposals.filter((p) => p.state === 'approved_and_applied').length,
+    dropped: proposals.filter((p) => p.state === 'rejected' || p.state === 'deferred').length,
+    work: made.length, workDone: made.filter((w) => w.status === 'done').length,
+  };
+  return { ...row, segments, proposals, progress };
+}
+
+const TASK_KINDS = ['create_task', 'update_task', 'update_routine_occurrence'];
+/** Task drafts this person is part of (to do, to hand out, or from a meeting they led), so drafts and work can sit in one list. */
+export function drafts(db, actorId) {
+  return all(db, "SELECT * FROM proposal WHERE state IN ('pending_routing','pending_clarification','pending_review') ORDER BY id").map(parseProposal)
+    .filter((p) => TASK_KINDS.includes(p.kind))
+    .map((p) => ({ p, m: meetingOfRevision(db, p.meeting_revision_id) }))
+    .filter(({ p, m }) => p.reviewer_id === actorId || p.owner_id === actorId || m.coordinator_id === actorId)
+    .map(({ p, m }) => ({
+      id: p.id, draftKey: p.draft_key, title: p.title, kind: p.kind, state: p.state, meetingId: m.id, meetingTitle: m.title,
+      ownerId: p.owner_id, ownerName: p.owner_id ? personName(db, p.owner_id) : null, dueDate: p.due_date, noDeadline: !!p.no_deadline,
+      waitingId: p.reviewer_id, waitingName: p.reviewer_id ? personName(db, p.reviewer_id) : null,
+    }));
 }
 
 export function queue(db, actorId) {
@@ -282,6 +304,29 @@ export function followUp(db, asOf, orgUnitId, actorId) {
   };
 }
 
+const daysBetween = (from, to) => Math.floor((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${String(from).slice(0, 10)}T00:00:00Z`)) / 864e5);
+/** In-app reminders worked out when the page is opened: nothing is sent to anyone. Late team work goes up to the supervisor; stalled drafts go to the facilitator. */
+function nudges(db, actorId, today, waiting) {
+  if (!isIsoDate(today) || !actorId) return [];
+  const out = [];
+  for (const p of waiting) {
+    const row = one(db, 'SELECT updated_at FROM proposal WHERE id = ?', p.id);
+    const d = daysBetween(row.updated_at, today);
+    if (d >= 2) out.push({ kind: 'waiting_on_me', days: d, text: `ร่าง “${p.title}” รอคุณมา ${d} วันแล้ว`, href: p.state === 'pending_routing' ? `inbox/${p.meetingId}` : 'queue' });
+  }
+  for (const r of all(db, `SELECT p.id, p.title, p.reviewer_id, p.updated_at, m.id AS meeting_id FROM proposal p JOIN meeting_revision r ON r.id = p.meeting_revision_id JOIN meeting m ON m.id = r.meeting_id
+      WHERE m.coordinator_id = ? AND p.state = 'pending_review' AND p.reviewer_id IS NOT NULL AND p.reviewer_id <> ? ORDER BY p.updated_at`, actorId, actorId)) {
+    const d = daysBetween(r.updated_at, today);
+    if (d >= 2) out.push({ kind: 'stalled_draft', days: d, text: `ร่าง “${r.title}” ค้างที่ ${personName(db, r.reviewer_id)} มา ${d} วันแล้ว`, href: `inbox/${r.meeting_id}` });
+  }
+  for (const w of all(db, `SELECT w.id, w.title, w.due_date, w.owner_id FROM work_item w JOIN person o ON o.id = w.owner_id
+      WHERE o.supervisor_id = ? AND w.status <> 'done' AND w.due_date IS NOT NULL AND w.due_date < ? ORDER BY w.due_date`, actorId, today)) {
+    const d = daysBetween(w.due_date, today);
+    if (d >= 3) out.push({ kind: 'team_late', days: d, text: `งาน “${w.title}” ของ ${personName(db, w.owner_id)} เกินกำหนด ${d} วันแล้ว`, href: `work/${w.id}` });
+  }
+  return out.sort((a, b) => b.days - a.days).slice(0, 20);
+}
+
 /** What the home page shows one person: their review queue size, their open work and their in-app notices. */
 export function home(db, actorId, today) {
   const mine = workList(db, { ownerId: actorId }).filter((w) => w.status !== 'done');
@@ -303,6 +348,12 @@ export function home(db, actorId, today) {
       work: workList(db, { ownerId: m.id }).filter((w) => w.status !== 'done').map((w) => ({ ...w, overdue: !!(w.dueDate && isIsoDate(today) && w.dueDate < today) })),
     })),
     notices, unread: notices.filter((n) => !n.read).length,
+    nudges: nudges(db, actorId, today, waiting),
+    // People with no part in handing work out only need their own work, not the drafts pages.
+    seesDrafts: waiting.length > 0 || !!one(db, 'SELECT 1 AS x FROM role_assignment WHERE person_id = ? LIMIT 1', actorId ?? '')
+      || !!one(db, 'SELECT 1 AS x FROM meeting WHERE coordinator_id = ? OR owner_id = ? LIMIT 1', actorId ?? '', actorId ?? '')
+      || !!one(db, 'SELECT 1 AS x FROM person WHERE id = ? AND is_admin = 1', actorId ?? '')
+      || !!one(db, 'SELECT 1 AS x FROM person WHERE supervisor_id = ? AND active = 1 LIMIT 1', actorId ?? ''),
     isCoordinator: !!one(db, "SELECT 1 AS x FROM meeting WHERE coordinator_id = ? OR owner_id = ? LIMIT 1", actorId ?? '', actorId ?? '')
       || !!one(db, "SELECT 1 AS x FROM role_assignment WHERE person_id = ? AND role IN ('mac','meeting_owner') LIMIT 1", actorId ?? ''),
   };

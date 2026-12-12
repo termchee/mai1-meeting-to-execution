@@ -105,3 +105,55 @@ export function suggestMeta({ text = '', fileName = '', fileModified = null, now
   }
   return { values, why };
 }
+
+const XML_ENT = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'", '&amp;': '&' };
+async function inflateRaw(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+/**
+ * Reads the text of a Word .docx file in the browser: one line per paragraph. Nothing is uploaded; the file is only
+ * unpacked in memory. A .docx is a zip, so this walks the zip directory to word/document.xml and strips the XML.
+ * @returns {Promise<{ text?: string, error?: string }>}
+ */
+export async function docxToTranscript(buffer) {
+  try {
+    const b = new Uint8Array(buffer);
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    let eocd = -1;
+    for (let i = b.length - 22; i >= Math.max(0, b.length - 66000); i--) if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) return { error: 'ไฟล์นี้ไม่ใช่ไฟล์ Word (.docx) ที่อ่านได้' };
+    let at = v.getUint32(eocd + 16, true);
+    const count = v.getUint16(eocd + 10, true);
+    let xml = null;
+    for (let n = 0; n < count && at + 46 <= b.length; n++) {
+      if (v.getUint32(at, true) !== 0x02014b50) break;
+      const method = v.getUint16(at + 10, true);
+      const size = v.getUint32(at + 20, true);
+      const full = v.getUint32(at + 24, true);
+      const nameLen = v.getUint16(at + 28, true);
+      const local = v.getUint32(at + 42, true);
+      const name = new TextDecoder().decode(b.subarray(at + 46, at + 46 + nameLen));
+      if (name === 'word/document.xml') {
+        if (full > 20_000_000) return { error: 'ไฟล์ Word ใหญ่เกินไป' };
+        const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+        const data = b.subarray(start, start + size);
+        xml = new TextDecoder().decode(method === 0 ? data : method === 8 ? await inflateRaw(data) : new Uint8Array());
+        break;
+      }
+      at += 46 + nameLen + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+    }
+    if (!xml) return { error: 'ไม่พบเนื้อหาในไฟล์ Word นี้' };
+    const lines = [];
+    for (const para of xml.split(/<\/w:p>/)) {
+      const text = para.replace(/<w:tab\b[^>]*\/>/g, ' ').replace(/<w:(br|cr)\b[^>]*\/>/g, '\n')
+        .replace(/<w:t\b[^>]*>([^<]*)<\/w:t>|<[^>]+>/g, (m, t) => t ?? '')
+        .replace(/&(lt|gt|quot|apos|amp);/g, (m) => XML_ENT[m]).replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(Number(d)));
+      for (const line of text.split('\n')) if (line.trim()) lines.push(line.replace(/\s+/g, ' ').trim());
+    }
+    if (!lines.length) return { error: 'ไม่พบข้อความบันทึกประชุมในไฟล์' };
+    return { text: lines.join('\n') };
+  } catch {
+    return { error: 'อ่านไฟล์ Word นี้ไม่ได้ ลองบันทึกเป็น .txt แล้วอัปโหลดใหม่' };
+  }
+}

@@ -73,3 +73,26 @@ test('form auto-fill: guesses come from the file name, the text and the importer
   assert.equal(c.values.date, '2026-12-08');
   assert.match(c.why.date, /ไม่พบวันที่/);
 });
+
+test('docx: paragraphs are read as lines in memory; a non-zip or a zip without a document is refused politely', async () => {
+  const { deflateRawSync } = await import('node:zlib');
+  const { docxToTranscript } = await import('../public/transcript-file.js');
+  const zip = (files) => {
+    const parts = []; const dir = []; let off = 0;
+    for (const [name, body, store] of files) {
+      const nm = Buffer.from(name); const raw = Buffer.from(body); const data = store ? raw : deflateRawSync(raw);
+      const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(store ? 0 : 8, 8); lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(raw.length, 22); lh.writeUInt16LE(nm.length, 26);
+      const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(store ? 0 : 8, 10); ch.writeUInt32LE(data.length, 20); ch.writeUInt32LE(raw.length, 24); ch.writeUInt16LE(nm.length, 28); ch.writeUInt32LE(off, 42);
+      parts.push(lh, nm, data); dir.push(ch, nm); off += 30 + nm.length + data.length;
+    }
+    const cd = Buffer.concat(dir); const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
+    return Buffer.concat([...parts, cd, end]);
+  };
+  const xml = '<w:document><w:body><w:p><w:r><w:t>คุณมด</w:t></w:r><w:r><w:tab/><w:t xml:space="preserve"> 0:03</w:t></w:r></w:p><w:p><w:r><w:t>ขอให้ตรวจ A &amp; B &lt;ด่วน&gt;</w:t><w:br/><w:t>ภายในวันศุกร์</w:t></w:r></w:p><w:p></w:p></w:body></w:document>';
+  for (const store of [false, true]) {
+    const r = await docxToTranscript(zip([['[Content_Types].xml', '<Types/>', store], ['word/document.xml', xml, store]]));
+    assert.equal(r.text, 'คุณมด 0:03\nขอให้ตรวจ A & B <ด่วน>\nภายในวันศุกร์');
+  }
+  assert.match((await docxToTranscript(Buffer.from('just some text, not a zip at all'))).error, /Word/);
+  assert.match((await docxToTranscript(zip([['other.xml', '<a/>', false]]))).error, /ไม่พบเนื้อหา/);
+});
