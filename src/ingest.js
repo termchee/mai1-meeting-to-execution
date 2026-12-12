@@ -58,6 +58,8 @@ function checkMeta(db, meta) {
     title, occurredAt, seriesId, sourceKey, sourceKeyKind: kind,
     projectId: ref('project', m.projectId, 'โปรเจกต์'), orgUnitId: ref('org_unit', m.orgUnitId, 'หน่วยงาน'),
     ownerId: ref('person', m.ownerId, 'บุคคล'), coordinatorId: ref('person', m.coordinatorId, 'บุคคล'),
+    // 'facilitator': no rule-based routing, the facilitator names each item's delegator. The upload form asks for this.
+    delegation: m.delegation === 'facilitator' ? 'facilitator' : null,
   };
 }
 
@@ -119,9 +121,9 @@ export function ingest(db, input, actorId, extraction = null) {
       const id = nextId(db, 'meeting', 'M');
       db.prepare(
         `INSERT INTO meeting (id, source_key, source_key_kind, title, occurred_at, timezone, source_type, source_url,
-           series_id, project_id, org_unit_id, owner_id, coordinator_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+           series_id, project_id, org_unit_id, owner_id, coordinator_id, created_at, delegation) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       ).run(id, meta.sourceKey, meta.sourceKeyKind, meta.title, meta.occurredAt, 'Asia/Bangkok', sourceType, null,
-        meta.seriesId, meta.projectId, meta.orgUnitId, meta.ownerId, meta.coordinatorId, now);
+        meta.seriesId, meta.projectId, meta.orgUnitId, meta.ownerId, meta.coordinatorId, now, meta.delegation ?? null);
       meeting = db.prepare('SELECT * FROM meeting WHERE id = ?').get(id);
     } else {
       revNo = db.prepare('SELECT MAX(revision) AS r FROM meeting_revision WHERE meeting_id = ?').get(meeting.id).r + 1;

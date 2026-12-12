@@ -7,7 +7,7 @@ const KIND = {
   record_idea: 'ไอเดีย', ask_clarification: 'ต้องถามเพิ่ม', no_action: 'ไม่ต้องทำอะไร',
 };
 const STATE = {
-  pending_review: ['รอผู้มีอำนาจตรวจ', 'warn'], pending_routing: ['รอระบุขอบเขต/ผู้จ่ายงาน', 'bad'], pending_clarification: ['รอถามเพิ่ม', 'bad'],
+  pending_review: ['รอผู้มีอำนาจตรวจ', 'warn'], pending_routing: ['รอผู้นัดประชุมกำหนดผู้จ่ายงาน', 'bad'], pending_clarification: ['รอถามเพิ่ม', 'bad'],
   approved_and_applied: ['บันทึกแล้ว', 'ok'], rejected: ['ปฏิเสธ', 'bad'], deferred: ['พักไว้', 'hold'],
 };
 const WSTATUS = { todo: 'ยังไม่เริ่ม', in_progress: 'กำลังทำ', blocked: 'ติดขัด', rework: 'ส่งกลับแก้ไข', review: 'รอตรวจรับ', done: 'เสร็จ' };
@@ -166,7 +166,7 @@ function proposalCard(p) {
     add('ผู้รับผิดชอบงาน (Executor)', p.target.ownerName, idTag(p.target.ownerId), h('span', { class: 'mute small' }, ' · ไม่เปลี่ยน'));
     add('วันส่ง', p.patch.dueDate ? [fmtDate(p.patch.dueDate), h('span', { class: 'mute small' }, p.target.dueDate ? ` · เดิม ${fmtDate(p.target.dueDate)}` : '')] : p.target.dueDate ? [fmtDate(p.target.dueDate), h('span', { class: 'mute small' }, ' · ไม่เปลี่ยน')] : 'ไม่มีกำหนดส่ง');
   }
-  add('ผู้จ่ายงาน (Delegator)', p.reviewerName ? `${p.reviewerName} · ${th(p.reviewRoleLabel)}` : 'ยังไม่มี');
+  add('ผู้จ่ายงาน (Delegator)', p.state === 'pending_routing' || !p.reviewerName ? h('span', { class: 'block', tid: `no-delegator-${p.draftKey}` }, 'ยังไม่ได้กำหนด — ผู้นัดประชุมต้องเลือก') : `${p.reviewerName} · ${th(p.reviewRoleLabel)}`);
 
   if (p.facilitatorName) addMore('ผู้นัดประชุม (Facilitator)', p.facilitatorName, idTag(p.facilitatorId));
   if (p.scopeId) addMore('ขอบเขต', `${p.scopeType === 'project' ? 'โปรเจกต์' : p.scopeType === 'org' ? 'หน่วยงาน (งานทั่วไป)' : p.scopeType} ${p.scopeId}`, p.fieldSources.scope ? h('span', { class: 'mute small' }, ` · ${th(SOURCE[p.fieldSources.scope] || '')}`) : null);
@@ -415,7 +415,7 @@ async function viewImport() {
         if (!coord.querySelector('select').value) { coord.querySelector('select').focus(); return flash('ต้องเลือกผู้นัดประชุม (Facilitator) ก่อนนำเข้า', true); }
         return doImport({ sourceType: 'paste', text: f.text.value, meta: {
           title: f.title.value, occurredAt: `${f.date.value}T${f.time.value}:00+07:00`, projectId: f.project.value, orgUnitId: f.org.value, seriesId: f.series.value,
-          ownerId: owner.querySelector('select').value, coordinatorId: coord.querySelector('select').value, sourceKey: f.sourceKey.value } });
+          ownerId: owner.querySelector('select').value, coordinatorId: coord.querySelector('select').value, sourceKey: f.sourceKey.value, delegation: 'facilitator' } });
       } }, 'นำเข้าบันทึกประชุมที่วาง'))),
     h('section', { class: 'card' }, h('h2', null, 'การประชุมที่นำเข้าแล้ว'),
       meetings.length ? meetings.map((m) => h('div', { class: 'item', tid: `meeting-${m.id}` }, h('a', { class: 'link', href: `#inbox/${m.id}` }, `${m.id} ${m.title}`),

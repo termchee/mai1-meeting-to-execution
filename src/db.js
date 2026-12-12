@@ -143,6 +143,10 @@ ALTER TABLE work_item ADD COLUMN inherited_from TEXT;
     id: 5,
     sql: 'ALTER TABLE person ADD COLUMN username TEXT; ALTER TABLE person ADD COLUMN pass_hash TEXT;',
   },
+  {
+    id: 6,
+    sql: 'ALTER TABLE meeting ADD COLUMN delegation TEXT;',
+  },
 ];
 
 export function openDb(path = process.env.MAI1_DB || DEFAULT_DB_PATH) {

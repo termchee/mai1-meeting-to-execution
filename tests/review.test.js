@@ -478,7 +478,7 @@ test('upload: anyone may upload but must name the facilitator, who is told in-ap
   const text = 'S01 | 00:00:01 | ช่างเอก: ขอให้ตรวจเครื่องอัดลมก่อนวันศุกร์';
   assert.equal(caught(() => ingest(db, { sourceType: 'paste', text, meta }, 'U-MECH'))?.code, 'no_facilitator');
   assert.equal(count(db, 'meeting'), 0);
-  const r = ingest(db, { sourceType: 'paste', text, meta: { ...meta, coordinatorId: 'U-IT04' } }, 'U-MECH');
+  const r = ingest(db, { sourceType: 'paste', text, meta: { ...meta, orgUnitId: 'O-PROD', coordinatorId: 'U-IT04', delegation: 'facilitator' } }, 'U-MECH');
   const m = db.prepare('SELECT * FROM meeting WHERE id = ?').get(r.meetingId);
   assert.equal(m.coordinator_id, 'U-IT04');
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM notification WHERE person_id = 'U-IT04' AND kind = 'facilitator_named'").get().n, 1);
@@ -486,6 +486,10 @@ test('upload: anyone may upload but must name the facilitator, who is told in-ap
   assert.equal(caught(() => review.manualDraft(db, r.meetingId, 'U-MECH', { kind: 'create_task', title: 'ตรวจเครื่องอัดลม', segKeys: ['S01'] }))?.status, 403);
   const p = review.manualDraft(db, r.meetingId, 'U-IT04', { kind: 'create_task', title: 'ตรวจเครื่องอัดลม', segKeys: ['S01'] });
   assert.equal(caught(() => review.redirect(db, p.id, p.revision, 'U-MECH', { toPersonId: 'U-MECH' }))?.status, 403);
-  const q = review.redirect(db, p.id, p.revision, 'U-IT04', { toPersonId: 'U-HEAD' });
+  // O-PROD has a department manager, yet an uploaded meeting is not routed by rule: it waits for the facilitator.
+  assert.deepEqual([p.state, p.routing_rule], ['pending_routing', 'FAC']);
+  const kept = review.edit(db, p.id, p.revision, 'U-IT04', { orgUnitId: 'O-IT' });
+  assert.equal(kept.state, 'pending_routing');
+  const q = review.redirect(db, kept.id, kept.revision, 'U-IT04', { toPersonId: 'U-HEAD' });
   assert.deepEqual([q.reviewer_id, q.state], ['U-HEAD', 'pending_review']);
 });

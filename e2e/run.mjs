@@ -498,11 +498,14 @@ async function desktop(browser) {
   await page.check(t('manual-seg-L001'));
   await click(page, 'manual-submit');
   const man = await page.locator('[data-testid^="proposal-MAN-"]').first();
-  check('AT-19', 'สร้างข้อเสนอด้วยมือได้ มีหลักฐาน และถูกส่งให้ Project Owner ตามกฎ', (await man.getAttribute('data-reviewer')) === 'U-PM' && /สร้างด้วยมือ/.test(await man.textContent()) && (await count(page, t('evidence-L001'))) === 1);
+  const manKey = (await man.getAttribute('data-testid')).replace('proposal-', '');
+  check('AT-19', 'สร้างข้อเสนอด้วยมือได้ มีหลักฐาน และยังไม่มีผู้จ่ายงานจนกว่าผู้นัดประชุมจะเลือก (ไฟล์ที่อัปโหลดไม่ส่งอัตโนมัติ)', (await man.getAttribute('data-state')) === 'pending_routing' && (await count(page, t(`no-delegator-${manKey}`))) === 1 && /สร้างด้วยมือ/.test(await man.textContent()) && (await count(page, t('evidence-L001'))) === 1);
+  await page.selectOption(t(`reroute-to-${manKey}`), 'U-PM');
+  await click(page, `reroute-${manKey}`);
+  check('FAC', 'ผู้นัดประชุมเลือกผู้จ่ายงานของรายการนั้น แล้วรายการไปรอที่คนนั้น', (await man.getAttribute('data-reviewer')) === 'U-PM' && (await man.getAttribute('data-state')) === 'pending_review' && (await count(page, t(`no-delegator-${manKey}`))) === 0);
 
   // ---- AT-05 in the browser: no date is invented for the manual task
   await setActor(page, 'U-PM');
-  const manKey = (await man.getAttribute('data-testid')).replace('proposal-', '');
   check('AT-05', 'งานที่ยังไม่มีวันส่ง: ระบบไม่เติมวันให้เอง ยืนยันไม่ได้ และมีทางเลือก "ไม่มีกำหนดส่ง"', (await page.locator(t(`apply-${manKey}`)).isDisabled()) && (await page.inputValue(t(`due-${manKey}`))) === '' && (await count(page, t(`nodeadline-${manKey}`))) === 1);
   await page.selectOption(t(`owner-${manKey}`), 'U-ART2');
   await page.fill(t(`due-${manKey}`), '2026-12-18');

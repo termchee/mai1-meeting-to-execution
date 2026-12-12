@@ -142,6 +142,10 @@ export function routeProposal(db, meeting, p) {
   if (p.kind === 'record_idea' || p.kind === 'no_action') {
     return toMac('pending_review', 'R11', 'ไอเดีย/ไม่ใช่งาน → ผู้นัดประชุมตรวจว่าจะเก็บไว้หรือไม่');
   }
+  // An uploaded meeting is never routed by rule: the facilitator names the delegator for each item, one at a time.
+  if (meeting.delegation === 'facilitator') {
+    return toMac('pending_routing', 'FAC', 'รอผู้นัดประชุมกำหนดผู้จ่ายงานของรายการนี้');
+  }
   if (['update_task', 'update_routine_occurrence'].includes(p.kind) && !p.target_id) {
     return toMac('pending_routing', 'R10', 'ยังระบุงานเดิมที่จะแก้ไม่ได้ → ผู้นัดประชุมเลือกงานหรือขอบเขตก่อน');
   }
