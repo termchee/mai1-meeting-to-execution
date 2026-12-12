@@ -117,3 +117,4 @@ details.fold > summary { color:var(--mute); font-size:.9rem; }
   .grid-table td[data-label]:not([data-label=""])::before { content:attr(data-label) ": "; color:var(--mute); font-size:.82rem; }
   .grid-table tr.formrow { padding:0; } .grid-table tr.formrow td { padding:.6rem; } .grid-table button { width:100%; min-height:40px; }
 }
+.flash { position:fixed; left:0; right:0; bottom:1rem; z-index:50; margin:0 auto; pointer-events:none; } .flash div { pointer-events:auto; cursor:pointer; box-shadow:0 6px 24px rgba(0,0,0,.22); border:1px solid rgba(0,0,0,.08); font-size:1rem; }

@@ -75,8 +75,10 @@ async function api(path, body) {
 function flash(text, err = false) {
   const box = document.getElementById('flash');
   text = th(text);
-  box.replaceChildren(h('div', { class: err ? 'err' : '', tid: err ? 'flash-error' : 'flash-ok' }, text));
-  if (!err) setTimeout(() => { if (box.firstChild?.textContent === text) box.replaceChildren(); }, 6000);
+  // Shown as a toast that stays on screen wherever the page is scrolled; a click or a newer message clears it.
+  const el = h('div', { class: err ? 'err' : '', tid: err ? 'flash-error' : 'flash-ok', title: 'กดเพื่อปิด', onclick: () => { if (box.firstChild === el) box.replaceChildren(); } }, text);
+  box.replaceChildren(el);
+  setTimeout(() => { if (box.firstChild === el) box.replaceChildren(); }, err ? 15000 : 8000);
 }
 /** Shows a running timer and blocks the page while a slow request (the AI call) is in flight. Returns a function that ends it. */
 function busy(text) {
