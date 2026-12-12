@@ -203,7 +203,8 @@ export function redirectTargets(db, meeting, p, actorId = null) {
   for (const x of db.prepare('SELECT id FROM person WHERE active = 1').all()) {
     if (isCoordinator(db, meeting, x.id) || isMeetingOwner(db, meeting, x.id)) ids.add(x.id);
   }
-  ids.delete(p.reviewer_id);
+  // While no delegator has been named the item only sits with the facilitator, who may well take it themself.
+  if (p.state !== 'pending_routing') ids.delete(p.reviewer_id);
   return [...ids];
 }
 

@@ -521,8 +521,12 @@ async function desktop(browser) {
   await page.locator(t('bulk-route')).waitFor();
   await page.check(t('bulk-all'));
   await page.uncheck(t(`bulk-pick-${bulkKeys[2]}`));
+  await page.fill(t('bulk-q'), 'ไม่มีชื่อนี้');
+  const noHit = await page.locator(`${t('bulk-to')} option`).first().textContent();
+  await page.fill(t('bulk-q'), 'คุณมด');
+  const selfHit = await page.inputValue(t('bulk-to'));
   await page.fill(t('bulk-q'), 'คุณชัย');
-  await page.selectOption(t('bulk-to'), 'U-CHAIR');
+  check('P1', 'ค้นหาผู้จ่ายงาน: เจอคนเดียวเลือกให้ทันที ไม่เจอบอกว่าไม่พบ และผู้นำประชุมเลือกตัวเองได้', (await page.inputValue(t('bulk-to'))) === 'U-CHAIR' && /ไม่พบ/.test(noHit) && selfHit === 'U-MAC', `${noHit} / ${selfHit}`);
   check('P1', 'ปุ่มบอกจำนวนที่เลือก (2 จาก 3)', /2 รายการ/.test(await text(page, 'bulk-assign')) && !(await page.locator(t('bulk-assign')).isDisabled()));
   await shot(page, '16-bulk-delegator');
   await click(page, 'bulk-assign');

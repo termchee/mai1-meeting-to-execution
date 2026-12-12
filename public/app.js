@@ -315,10 +315,14 @@ function actionsFor(p, perm, k) {
       warn.textContent = bad ? `เปลี่ยนไม่ได้: ${personName(sel.value)} ไม่มีบทบาทที่รับรายการประเภทนี้ในขอบเขตนี้` : sel.value && noWhy ? 'ต้องระบุเหตุผล' : '';
     };
     const fill = () => {
-      const cur = sel.value;
+      const was = sel.value;
       const t = q.value.trim().toLowerCase();
-      const list = S.ref.people.filter((x) => x.id !== p.reviewerId && (x.id === cur || !t || personLabel(x).toLowerCase().includes(t)));
-      sel.replaceChildren(opt('', '(เลือกผู้จ่ายงานใหม่)'),
+      const pool = S.ref.people.filter((x) => fresh || x.id !== p.reviewerId);
+      const hits = pool.filter((x) => !t || personLabel(x).toLowerCase().includes(t));
+      // One match is taken straight away; otherwise the first line says how many names are waiting in the list.
+      const cur = t && hits.length === 1 ? hits[0].id : (hits.some((x) => x.id === was) ? was : '');
+      const list = hits;
+      sel.replaceChildren(opt('', !t ? '(เลือกผู้จ่ายงาน)' : hits.length ? `พบ ${hits.length} คน — กดเลือกที่นี่` : 'ไม่พบชื่อนี้ ลองพิมพ์สั้นลง'),
         ...list.filter((x) => ok.has(x.id)).map((x) => opt(x.id, personLabel(x), x.id === cur)),
         ...list.filter((x) => !ok.has(x.id)).map((x) => opt(x.id, `${personLabel(x)} · ไม่มีอำนาจรับเรื่องนี้`, x.id === cur)));
       check();
@@ -477,9 +481,10 @@ async function viewInbox(arg) {
       btn.textContent = n ? `กำหนดผู้จ่ายงานให้ ${n} รายการ` : 'กำหนดผู้จ่ายงาน';
     };
     const fill = () => {
-      const cur = sel.value;
       const t = q.value.trim().toLowerCase();
-      sel.replaceChildren(opt('', '(เลือกผู้จ่ายงาน)'), ...S.ref.people.filter((x) => x.id === cur || !t || personLabel(x).toLowerCase().includes(t)).map((x) => opt(x.id, personLabel(x), x.id === cur)));
+      const hits = S.ref.people.filter((x) => !t || personLabel(x).toLowerCase().includes(t));
+      const cur = t && hits.length === 1 ? hits[0].id : (hits.some((x) => x.id === sel.value) ? sel.value : '');
+      sel.replaceChildren(opt('', !t ? '(เลือกผู้จ่ายงาน)' : hits.length ? `พบ ${hits.length} คน — กดเลือกที่นี่` : 'ไม่พบชื่อนี้ ลองพิมพ์สั้นลง'), ...hits.map((x) => opt(x.id, personLabel(x), x.id === cur)));
       sync();
     };
     q.addEventListener('input', fill); sel.addEventListener('change', sync);
