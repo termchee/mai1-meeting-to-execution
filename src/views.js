@@ -54,8 +54,31 @@ export function workView(db, w) {
   };
 }
 
+/**
+ * Whose work a person may browse. `team` is everyone below them in the reporting line, at any depth.
+ * `all` adds themselves and everyone in their own department or a unit beneath it.
+ */
+export function circle(db, actorId) {
+  const me = actorId ? db.prepare('SELECT id, org_unit_id FROM person WHERE id = ?').get(actorId) : null;
+  if (!me) return { team: [], all: [] };
+  const people = all(db, 'SELECT id, org_unit_id, supervisor_id FROM person');
+  const team = new Set();
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const p of people) if (p.id !== me.id && !team.has(p.id) && (p.supervisor_id === me.id || team.has(p.supervisor_id))) { team.add(p.id); grew = true; }
+  }
+  const dept = people.filter((p) => orgWithin(db, p.org_unit_id, me.org_unit_id)).map((p) => p.id);
+  return { team: [...team], all: [...new Set([me.id, ...team, ...dept])] };
+}
+
 export function workList(db, f = {}) {
   let rows = all(db, 'SELECT * FROM work_item ORDER BY (due_date IS NULL), due_date, id');
+  if (f.scope) {
+    const c = circle(db, f.actorId);
+    const ok = new Set(f.scope === 'mine' ? [f.actorId] : f.scope === 'team' ? c.team : c.all);
+    // Work a person handed out stays in their "all" view, wherever its owner sits.
+    rows = rows.filter((w) => ok.has(w.owner_id) || (f.scope === 'all' && workDelegator(db, w) === f.actorId));
+  }
   if (f.ownerId) rows = rows.filter((w) => w.owner_id === f.ownerId);
   if (f.projectId) rows = rows.filter((w) => w.project_id === f.projectId);
   if (f.routineId) rows = rows.filter((w) => w.routine_template_id === f.routineId);

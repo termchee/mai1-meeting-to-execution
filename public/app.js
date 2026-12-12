@@ -594,26 +594,29 @@ function workCalendar(items) {
 
 async function viewWork(arg) {
   if (arg) return viewWorkDetail(arg);
-  const f = S.workFilter || (S.workFilter = { ownerId: S.actor, projectId: '', orgUnitId: '', routineId: '', kpiId: '', q: '' });
+  const f = S.workFilter || (S.workFilter = { scope: 'mine', ownerId: '', projectId: '', orgUnitId: '', routineId: '', kpiId: '', q: '' });
   const ctx = await api('context');
   const qs = Object.entries(f).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
   const items = await api(`work${qs ? `?${qs}` : ''}`);
+  const circle = await api('circle');
+  const whose = (scope, tid, label) => h('button', { class: f.scope === scope && !f.ownerId ? '' : 'ghost', tid, 'aria-pressed': String(f.scope === scope && !f.ownerId), onclick: () => { f.scope = scope; f.ownerId = ''; render(); } }, label);
   const sel = (key, tid, label, options) => h('label', { class: 'field' }, label, h('select', { tid, onchange: (e) => { f[key] = e.target.value; render(); } }, opt('', '(ทั้งหมด)'), options.map(([v, l]) => opt(v, l, f[key] === v))));
   const search = h('input', { type: 'text', tid: 'work-search', value: f.q || '', maxlength: 100, placeholder: 'ค้นหาชื่องาน รหัส เจ้าของ หรือโปรเจกต์', onkeydown: (e) => { if (e.key === 'Enter') { f.q = search.value.trim(); render(); } } });
   const modes = [['list', 'รายการ'], ['board', 'กระดาน'], ['calendar', 'ปฏิทิน']];
-  const extra = ['projectId', 'orgUnitId', 'routineId', 'kpiId'].filter((k) => f[k]).length;
+  const extra = ['ownerId', 'projectId', 'orgUnitId', 'routineId', 'kpiId'].filter((k) => f[k]).length;
   mount(
     h('section', { class: 'card' }, h('h2', null, 'งาน'),
       h('div', { class: 'row seg-ctl', tid: 'work-modes' }, modes.map(([v, l]) => h('button', { class: S.workMode === v ? '' : 'ghost', tid: `mode-${v}`, 'aria-pressed': String(S.workMode === v), onclick: () => { S.workMode = v; render(); } }, l))),
       h('div', { class: 'row searchrow' }, search, h('button', { class: 'ghost', tid: 'work-search-go', onclick: () => { f.q = search.value.trim(); render(); } }, 'ค้นหา'),
         f.q ? h('button', { class: 'ghost', tid: 'work-search-clear', onclick: () => { f.q = ''; render(); } }, 'ล้างคำค้น') : null),
       h('div', { class: 'row whose', tid: 'work-whose' },
-        h('button', { class: f.ownerId === S.actor ? '' : 'ghost', tid: 'whose-mine', 'aria-pressed': String(f.ownerId === S.actor), onclick: () => { f.ownerId = S.actor; render(); } }, 'ของฉัน'),
-        h('button', { class: f.ownerId === '' ? '' : 'ghost', tid: 'whose-all', 'aria-pressed': String(f.ownerId === ''), onclick: () => { f.ownerId = ''; render(); } }, 'ทุกคน'),
+        whose('mine', 'whose-mine', 'ของฉัน'),
+        circle.team.length ? whose('team', 'whose-team', `ลูกน้อง (${circle.team.length} คน)`) : null,
+        whose('all', 'whose-all', 'ทุกคนในแผนกและสายงานของฉัน'),
         h('span', { class: 'mute', tid: 'work-count' }, `พบ ${items.length} งาน`),
-        extra ? h('button', { class: 'ghost', tid: 'filters-clear', onclick: () => { Object.assign(f, { projectId: '', orgUnitId: '', routineId: '', kpiId: '' }); render(); } }, `ล้างตัวกรอง (${extra})`) : null),
+        extra ? h('button', { class: 'ghost', tid: 'filters-clear', onclick: () => { Object.assign(f, { ownerId: '', projectId: '', orgUnitId: '', routineId: '', kpiId: '' }); render(); } }, `ล้างตัวกรอง (${extra})`) : null),
       h('details', { class: 'more', tid: 'work-filters', open: store.get('mai1.filtersOpen') === '1' || extra ? '' : null, ontoggle: (e) => store.set('mai1.filtersOpen', e.target.open ? '1' : '0') }, h('summary', null, `ตัวกรองเพิ่มเติม${extra ? ` (ใช้อยู่ ${extra})` : ''}`),
-        h('div', { class: 'grid' }, sel('ownerId', 'work-owner', 'ของใคร', S.ref.people.map((p) => [p.id, personLabel(p)])), sel('projectId', 'work-project', 'โปรเจกต์', S.ref.projects.map((p) => [p.id, `${p.id} ${p.title}`])),
+        h('div', { class: 'grid' }, h('label', { class: 'field' }, 'ของใคร', h('select', { tid: 'work-owner', onchange: (e) => { f.ownerId = e.target.value; f.scope = 'all'; render(); } }, opt('', '(ทั้งหมดที่ฉันดูได้)'), S.ref.people.filter((p) => circle.all.includes(p.id)).map((p) => opt(p.id, personLabel(p), f.ownerId === p.id)))), sel('projectId', 'work-project', 'โปรเจกต์', S.ref.projects.map((p) => [p.id, `${p.id} ${p.title}`])),
           sel('orgUnitId', 'work-org', 'หน่วยงาน', S.ref.orgs.map((o) => [o.id, o.name])), sel('routineId', 'work-routine', 'งานประจำ', S.ref.routines.map((r) => [r.id, `${r.id} ${r.title}`])),
           sel('kpiId', 'work-kpi', 'KPI', ctx.kpis.map((k) => [k.id, `${k.id} ${k.name}`])))),
       S.workMode === 'board' ? workBoard(items) : S.workMode === 'calendar' ? workCalendar(items) : items.map((w) => workRow(w))));
@@ -722,7 +725,7 @@ async function viewContext() {
       h('p', { class: 'mute small' }, 'ค่าจริงมาจากการวัดเท่านั้น ไม่เปลี่ยนเมื่อปิดงาน และระบบไม่คำนวณว่างานใดส่งผลต่อ KPI เท่าใด'),
       k.goals.length ? h('div', { class: 'row' }, k.goals.map((g) => chip(`เชื่อมเป้าหมาย ${g.goalId}`))) : null,
       h('div', { class: 'row' }, k.projects.map((p) => chip(`โปรเจกต์ ${p.id} ${p.title}`, 'kind')), k.routines.map((r) => chip(`routine ${r.id} ${r.title}`, 'kind'))),
-      h('div', { class: 'small' }, h('a', { class: 'link', href: '#work', onclick: () => { S.workFilter = { ownerId: '', projectId: '', orgUnitId: '', routineId: '', kpiId: k.id }; } }, `งานที่เกี่ยวข้อง ${k.workCount} งาน (เปิดอยู่ ${k.workOpen})`)),
+      h('div', { class: 'small' }, h('a', { class: 'link', href: '#work', onclick: () => { S.workFilter = { scope: 'all', ownerId: '', projectId: '', orgUnitId: '', routineId: '', kpiId: k.id }; } }, `งานที่เกี่ยวข้อง ${k.workCount} งาน (เปิดอยู่ ${k.workOpen})`)),
       k.pendingTargetRequests.map((r) => h('div', { class: 'reasons', tid: `kpi-request-${k.id}` }, `คำขอ ${r.id}: เสนอเป้า ${r.proposed.proposedTarget}${k.unit} ช่วง ${r.proposed.period} — ${CR_STATUS[r.status] || r.status} (เป้าหมายด้านบนยังเป็นค่าเดิม)`)))),
     h('section', { class: 'card' }, h('h2', null, 'Routine: แม่แบบ กับ รอบงาน เป็นคนละรายการ'),
       c.routines.map((r) => h('div', { class: 'item', tid: `routine-${r.id}`, 'data-version': r.activeVersion }, h('b', null, `${r.id} ${r.title}`),
@@ -935,7 +938,7 @@ async function boot() {
   sel.addEventListener('change', async () => {
     S.actor = sel.value;
     store.set('mai1.actor', S.actor);
-    if (S.workFilter) S.workFilter.ownerId = S.actor;
+    if (S.workFilter) Object.assign(S.workFilter, { scope: 'mine', ownerId: '' });
     document.getElementById('flash').replaceChildren();
     await render();
   });

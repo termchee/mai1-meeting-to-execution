@@ -71,6 +71,7 @@ async function api(db, req, url, actorId, live) {
     switch (path[0]) {
       case 'ref': return views.refData(db);
       case 'admin': return admin.overview(db, actorId);
+      case 'circle': return views.circle(db, actorId);
       case 'status': return { ...integrationStatus({ enabled: !!live, model: live?.model || null, verifierModel: live?.verifierModel || null }), limits: LIMITS, signedInAs: req.signedIn ?? null };
       case 'fixtures': return Object.values(FIXTURES).map((f) => ({ id: f.id, label: f.label, meta: f.meta, text: f.text }));
       case 'meetings': {
@@ -86,7 +87,7 @@ async function api(db, req, url, actorId, live) {
           if (!w) throw new AppError(404, 'not_found', 'ไม่พบงานนี้');
           return w;
         }
-        return views.workList(db, { ownerId: q.get('ownerId'), projectId: q.get('projectId'), routineId: q.get('routineId'), orgUnitId: q.get('orgUnitId'), kpiId: q.get('kpiId'), q: q.get('q') });
+        return views.workList(db, { scope: ['mine', 'team', 'all'].includes(q.get('scope')) ? q.get('scope') : null, actorId, ownerId: q.get('ownerId'), projectId: q.get('projectId'), routineId: q.get('routineId'), orgUnitId: q.get('orgUnitId'), kpiId: q.get('kpiId'), q: q.get('q') });
       }
       case 'home': return views.home(db, actorId, q.get('today'));
       case 'context': return views.context(db);
