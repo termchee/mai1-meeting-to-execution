@@ -84,7 +84,8 @@ export function workList(db, f = {}) {
   if (f.projectId) rows = rows.filter((w) => w.project_id === f.projectId);
   if (f.routineId) rows = rows.filter((w) => w.routine_template_id === f.routineId);
   if (f.orgUnitId) rows = rows.filter((w) => orgWithin(db, w.org_unit_id, f.orgUnitId));
-  let items = rows.map((w) => workView(db, w));
+  // `can` lets the list offer a status or due-date change in place, only to the people the detail page would let do it.
+  let items = rows.map((w) => ({ ...workView(db, w), can: f.actorId ? { edit: hasWorkAuthority(db, w, f.actorId) && w.type !== 'routine_occurrence', status: w.owner_id === f.actorId || hasWorkAuthority(db, w, f.actorId) } : null }));
   if (f.kpiId) items = items.filter((w) => w.kpis.some((k) => k.id === f.kpiId));
   const q = typeof f.q === 'string' ? f.q.trim().toLowerCase().slice(0, 100) : '';
   if (q) items = items.filter((w) => [w.id, w.title, w.ownerName, w.projectId, w.projectTitle, w.routineTitle].some((v) => v && String(v).toLowerCase().includes(q)));

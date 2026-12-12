@@ -82,7 +82,7 @@ async function newPage(browser, opts) {
     return route.abort();
   });
   // The suite drives every card directly, so it starts with cards unfolded; the compact default has its own checks.
-  await ctx.addInitScript(() => { try { if (!localStorage.getItem('mai1.cards')) localStorage.setItem('mai1.cards', 'full'); } catch { /* no storage */ } });
+  await ctx.addInitScript(() => { try { if (!localStorage.getItem('mai1.cards')) { localStorage.setItem('mai1.cards', 'full'); localStorage.setItem('mai1.expert', '1'); localStorage.setItem('mai1.workMode', 'list'); } } catch { /* no storage */ } });
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
   page.on('pageerror', (e) => consoleErrors.push(String(e)));
@@ -587,6 +587,46 @@ async function desktop(browser) {
   await shot(page, '20-work-drawer', false);
   await settle(page, () => page.keyboard.press('Escape'));
   check('P3', 'กด Esc แล้วแผงปิด กลับมาที่รายการงานเดิม', (await count(page, t('work-drawer'))) === 0 && (await count(page, t('work-count'))) === 1);
+  // ---- P4: three-step import, in-place edits, focus cards (checked with a first-time visitor's settings)
+  await page.evaluate(() => { localStorage.setItem('mai1.cards', 'compact'); localStorage.setItem('mai1.expert', '0'); localStorage.removeItem('mai1.workMode'); });
+  await page.reload();
+  await page.locator(t('tab-home')).waitFor();
+  await nav(page, 'home');
+  await nav(page, 'import');
+  const visibleInputs = await page.locator(`${t('import-card')} :is(input, select, textarea)`).evaluateAll((els) => els.filter((e) => e.checkVisibility()).map((e) => e.dataset.testid));
+  check('P4', 'หน้านำเข้าสำหรับผู้ใช้ใหม่: เห็นแค่ไฟล์/ข้อความ ผู้นำประชุม ชื่อ วัน เวลา ส่วนที่เหลือและเครื่องมือเดโมพับอยู่', visibleInputs.join(',') === 'paste-file,paste-text,paste-coordinator,paste-title,paste-date,paste-time' && !(await page.locator(t('load-fixture-A')).isVisible()) && !(await page.locator(t('reset-demo')).isVisible()), visibleInputs.join(','));
+  await shot(page, '21-import-simple');
+  await setActor(page, 'U-MAC');
+  await nav(page, `inbox/${mtgNow}`);
+  const focusKey = bulkKeys[2];
+  check('P4', 'ใบที่รอฉันเปิดแบบโฟกัส: เห็นขั้นที่ต้องทำ (เลือกผู้จ่ายงาน) แต่พับรายละเอียดพื้นหลังไว้', (await page.locator(t(`proposal-${focusKey}`)).evaluate((el) => el.classList.contains('focus'))) && (await page.locator(t(`reroute-to-${focusKey}`)).isVisible()) && !(await page.locator(t(`details-${focusKey}`)).isVisible()));
+  await page.click(t(`toggle-${focusKey}`));
+  check('P4', 'กด "ดูรายละเอียด" บนใบที่รอฉัน แล้วเห็นรายละเอียดครบ', await page.locator(t(`details-${focusKey}`)).isVisible());
+  await setActor(page, anyWork.ownerId);
+  await nav(page, 'work');
+  check('P4', 'เครื่องจอกว้างเปิดแท็บงานเป็นกระดานก่อน', (await count(page, t('work-board'))) === 1);
+  await click(page, 'mode-list');
+  const before = (await page.evaluate(async ([id, a]) => (await fetch(`/api/work/${id}`, { headers: { 'X-Demo-Actor': a } })).json(), [anyWork.id, anyWork.ownerId]));
+  const next = before.status === 'in_progress' ? 'blocked' : 'in_progress';
+  await settle(page, () => page.selectOption(t(`row-status-${anyWork.id}`), next));
+  const after = (await page.evaluate(async ([id, a]) => (await fetch(`/api/work/${id}`, { headers: { 'X-Demo-Actor': a } })).json(), [anyWork.id, anyWork.ownerId]));
+  check('P4', 'เจ้าของงานเปลี่ยนสถานะจากแถวในรายการได้เลย และแก้วันส่งเองไม่ได้ (ไม่มีช่องให้แก้)', after.status === next && (await count(page, t(`row-due-${anyWork.id}`))) === 0, `${before.status}→${after.status}`);
+  await settle(page, () => page.selectOption(t(`row-status-${anyWork.id}`), before.status));
+  const boss = (await apiGet(page, 'ref')).people.find((x) => x.id !== anyWork.ownerId && before.delegatorId === x.id)?.id || before.delegatorId;
+  if (boss) {
+    await setActor(page, boss);
+    await page.evaluate(() => { location.hash = '#work'; });
+    await nav(page, 'work');
+    await click(page, 'mode-list');
+    await page.selectOption(t('work-owner'), anyWork.ownerId).catch(() => {});
+    await settle(page, async () => {});
+    const hasDue = await count(page, t(`row-due-${anyWork.id}`));
+    check('P4', 'ผู้มีอำนาจของงานเห็นช่องแก้วันส่งในแถว', hasDue === 1 || before.type === 'routine_occurrence', `${boss} ${hasDue}`);
+  }
+  await page.evaluate(() => { localStorage.setItem('mai1.cards', 'full'); localStorage.setItem('mai1.expert', '1'); localStorage.setItem('mai1.workMode', 'list'); });
+  await page.reload();
+  await page.locator(t('tab-home')).waitFor();
+  await nav(page, 'home');
   // ---- P2: one table for owner + due date, compact cards, fewer kinds
   await setActor(page, 'U-CHAIR');
   await nav(page, 'queue');

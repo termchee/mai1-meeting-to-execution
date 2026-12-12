@@ -38,7 +38,7 @@ const MORE_TABS = ['context', 'followup', 'audit', 'admin'];
 const TABS = [['home', 'รอฉันทำ'], ['import', 'นำเข้าประชุม'], ['inbox', 'ร่างจากประชุม'], ['queue', 'รอฉันตรวจ'], ['work', 'งาน'], ['context', 'เป้าหมาย & KPI'], ['followup', 'ติดตาม'], ['audit', 'ประวัติ'], ['admin', 'ผู้ดูแลระบบ']];
 
 const main = document.getElementById('main');
-const S = { ref: null, actor: null, cardMode: 'compact', openCards: new Set(), inboxFilter: 'all', keys: new Map(), workMode: 'list', calMonth: null };
+const S = { ref: null, actor: null, expert: false, cardMode: 'compact', openCards: new Set(), inboxFilter: 'all', keys: new Map(), workMode: 'list', calMonth: null };
 
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -238,11 +238,13 @@ function proposalCard(p) {
     hook(`assign-${k}`, ['owner', 'due'], `chg-assign-${k}`, [`owner-q-${k}`, `due-${k}`]);
   }
   const myTurn = wait && wait[0] === S.actor;
-  const full = S.cardMode === 'full' || myTurn || S.openCards.has(p.id);
-  if (!full) card.classList.add('compact');
-  if (S.cardMode !== 'full' && !myTurn) {
+  // Someone else's turn: folded to three lines. My turn: the step I have to take stays open, the background folds away.
+  const fold = myTurn ? 'focus' : 'compact';
+  const full = S.cardMode === 'full' || S.openCards.has(p.id);
+  if (!full) card.classList.add(fold);
+  if (S.cardMode !== 'full') {
     const tog = h('button', { class: 'linkbtn keep', type: 'button', tid: `toggle-${k}`, 'aria-expanded': String(full), onclick: () => {
-      const open = card.classList.toggle('compact') === false;
+      const open = card.classList.toggle(fold) === false;
       if (open) S.openCards.add(p.id); else S.openCards.delete(p.id);
       tog.textContent = open ? 'ย่อ' : 'ดูรายละเอียด';
       tog.setAttribute('aria-expanded', String(open));
@@ -402,7 +404,7 @@ async function viewImport() {
     let r;
     try { r = await act(() => api('import', { ...body, extractor: useAi ? 'ai' : 'mock' }), null); } finally { done(); }
     if (!r) return;
-    flash(r.duplicate ? `นำเข้าซ้ำ: ${r.note}` : `${r.revised ? 'ฉบับแก้ไข: ' : 'นำเข้าแล้ว: '}ได้ร่าง ${r.created} รายการ — ${r.note}`);
+    flash(r.duplicate ? `นำเข้าซ้ำ: ${r.note}` : `${r.revised ? 'ฉบับแก้ไข: ' : 'นำเข้าแล้ว: '}ได้ร่าง ${r.created} รายการ — ${r.note}${body.sourceType === 'paste' ? ' · ขั้นถัดไป: ผู้นำประชุมเลือกผู้จ่ายงานของแต่ละรายการ' : ''}`);
     go(`inbox/${r.meetingId}`);
   };
   const people = (tid, label) => h('label', { class: 'field' }, label, h('select', { tid }, opt('', '(ไม่ระบุ)'), S.ref.people.map((p) => opt(p.id, personLabel(p)))));
@@ -456,37 +458,42 @@ async function viewImport() {
   for (const el of [f.title, f.date, f.time, f.project, f.org, f.series, owner.querySelector('select'), coord.querySelector('select')]) {
     el.addEventListener('input', () => { el.classList.remove('autofilled'); el.dataset.touched = '1'; });
   }
+  const need = (label, el) => h('label', { class: 'field' }, label, el);
   mount(
-    h('details', { class: 'card fold', tid: 'extractor-card' }, h('summary', null, 'ตั้งค่าตัวสกัดร่าง (ปกติไม่ต้องแก้)'),
-      h('label', { class: 'field' }, 'ใช้ตัวสกัด', mode),
-      h('p', { class: 'mute', tid: 'extractor-status' }, ai
-        ? `AI จริง: เปิด — ${status.liveProvider.verifierModel ? 'AI ตัวแรกอ่านบันทึกประชุมแล้วร่างร่างพร้อมอ้างบรรทัดหลักฐาน AI ตัวที่สอง (คนละโมเดล) อ่านทวนร่างเทียบกับบันทึกและทักท้วง แล้วตัวแรกแก้ตามหนึ่งรอบ' : 'AI อ่านบันทึกประชุมแล้วร่างร่างพร้อมอ้างบรรทัดหลักฐาน'} ส่วนการจับคู่งานเดิม การส่งต่อผู้มีอำนาจ และการบันทึก เป็นโค้ดตายตัว และทุกรายการต้องมีคนอนุมัติ · SharePoint: ปิด · ${status.network}`
-        : `AI จริง: ปิด (${status.liveProvider.note}) — ตัวอย่าง A และ B ใช้ผลสำเร็จรูป (${status.extractor}) · SharePoint: ปิด · ${status.network}`)),
-    h('section', { class: 'card' }, h('h2', null, '1) โหลดตัวอย่างข้อมูลสมมติ'),
-      fixtures.map((x) => h('div', { class: 'item' }, h('div', { class: 'row' }, chip('ข้อมูลสมมติ', 'mock'), h('b', null, x.label)),
-        h('div', { class: 'mute small' }, `${x.meta.title} · ${fmtTime(x.meta.occurredAt)}`),
-        h('details', null, h('summary', null, 'ดูบันทึกประชุมตัวอย่าง'), x.text.split('\n').map((l) => h('div', { class: 'seg' }, l))),
-        h('button', { tid: `load-fixture-${x.id}`, onclick: () => doImport({ sourceType: 'fixture', fixtureId: x.id }) }, `นำเข้า${x.label}`)))),
-    h('section', { class: 'card' }, h('h2', null, '2) หรือวาง/อัปโหลดบันทึกประชุมเอง'),
-      h('p', { class: 'mute' }, 'ถ้าไม่ใช้ AI ข้อความที่ไม่ตรงกับตัวอย่างจะไม่มีผลสกัดอัตโนมัติ ผู้นำประชุมสร้างร่างด้วยมือได้ในหน้า Inbox'),
-      h('div', { class: 'grid' }, h('label', { class: 'field' }, 'ชื่อการประชุม *', f.title), h('label', { class: 'field' }, 'วันประชุม *', f.date), h('label', { class: 'field' }, 'เวลา (Asia/Bangkok) *', f.time),
-        h('label', { class: 'field' }, 'โปรเจกต์ (บริบท)', f.project), h('label', { class: 'field' }, 'หน่วยงาน (บริบท)', f.org), h('label', { class: 'field' }, 'ชุดการประชุม', f.series),
-        owner, coord, h('label', { class: 'field' }, 'รหัสแหล่งที่มา', f.sourceKey)),
+    h('section', { class: 'card', tid: 'import-card' }, h('h2', null, 'นำเข้าบันทึกประชุม'),
+      h('div', { class: 'stepline' }, h('span', { class: 'stepn' }, '1'), h('b', null, 'ใส่บันทึกประชุม')),
       drop, fileNote,
-      h('label', { class: 'field' }, 'ข้อความบันทึกประชุม *', f.text),
-      h('div', { class: 'row btns' }, h('button', { class: 'ghost', tid: 'paste-autofill', onclick: () => autofill() }, 'เติมช่องด้านบนจากบันทึกให้อัตโนมัติ')), autoNote,
+      need('หรือวางข้อความบันทึกประชุมที่นี่', f.text),
+      h('div', { class: 'stepline' }, h('span', { class: 'stepn' }, '2'), h('b', null, 'เลือกผู้นำประชุม')),
+      coord,
+      h('div', { class: 'stepline' }, h('span', { class: 'stepn' }, '3'), h('b', null, 'ตรวจชื่อและวันประชุม'), h('span', { class: 'mute small' }, ' ระบบเติมให้จากไฟล์เมื่อทำได้')),
+      h('div', { class: 'grid' }, need('ชื่อการประชุม *', f.title), need('วันประชุม *', f.date), need('เวลา *', f.time)), autoNote,
+      h('details', { class: 'more', tid: 'paste-more', open: S.expert ? '' : null }, h('summary', null, 'ตัวเลือกเพิ่มเติม (ไม่บังคับ)'),
+        h('div', { class: 'grid' }, need('โปรเจกต์', f.project), need('หน่วยงาน', f.org), need('ชุดการประชุม', f.series), owner, need('รหัสแหล่งที่มา', f.sourceKey)),
+        h('div', { class: 'row btns' }, h('button', { class: 'ghost', tid: 'paste-autofill', onclick: () => autofill() }, 'เติมช่องจากบันทึกอีกครั้ง'))),
       h('div', { class: 'row btns' }, h('button', { tid: 'paste-submit', onclick: () => {
         if (!f.date.value || !f.time.value) return flash('ต้องระบุวันและเวลาประชุม', true);
         if (!coord.querySelector('select').value) { coord.querySelector('select').focus(); return flash('ต้องเลือกผู้นำประชุม ก่อนนำเข้า', true); }
         return doImport({ sourceType: 'paste', text: f.text.value, meta: {
           title: f.title.value, occurredAt: `${f.date.value}T${f.time.value}:00+07:00`, projectId: f.project.value, orgUnitId: f.org.value, seriesId: f.series.value,
           ownerId: owner.querySelector('select').value, coordinatorId: coord.querySelector('select').value, sourceKey: f.sourceKey.value, delegation: 'facilitator' } });
-      } }, 'นำเข้าบันทึกประชุมที่วาง'))),
+      } }, 'นำเข้าบันทึกประชุม'))),
     h('section', { class: 'card' }, h('h2', null, 'การประชุมที่นำเข้าแล้ว'),
       meetings.length ? meetings.map((m) => h('div', { class: 'item', tid: `meeting-${m.id}` }, h('a', { class: 'link', href: `#inbox/${m.id}` }, `${m.id} ${m.title}`),
         h('div', { class: 'mute small' }, `${fmtTime(m.occurredAt)} · ฉบับล่าสุด ${m.revisions.at(-1).revision} · ร่าง ${Object.values(m.counts).reduce((a, b) => a + b, 0)} รายการ`)))
         : h('p', { class: 'mute' }, 'ยังไม่มี')),
-    h('section', { class: 'card' }, h('h2', null, 'ล้างฐานข้อมูลเดโม'), h('p', { class: 'mute' }, 'ล้างเฉพาะฐานข้อมูลเดโมในเครื่องนี้ (ไฟล์ที่มีป้าย demo-sandbox) แล้ว seed ข้อมูลสมมติใหม่'),
+    h('details', { class: 'card fold', tid: 'demo-tools', open: S.expert ? '' : null }, h('summary', null, 'ข้อมูลตัวอย่างและเครื่องมือเดโม'),
+      h('h4', null, 'โหลดตัวอย่างข้อมูลสมมติ'),
+      fixtures.map((x) => h('div', { class: 'item' }, h('div', { class: 'row' }, chip('ข้อมูลสมมติ', 'mock'), h('b', null, x.label)),
+        h('div', { class: 'mute small' }, `${x.meta.title} · ${fmtTime(x.meta.occurredAt)}`),
+        h('details', null, h('summary', null, 'ดูบันทึกประชุมตัวอย่าง'), x.text.split('\n').map((l) => h('div', { class: 'seg' }, l))),
+        h('button', { tid: `load-fixture-${x.id}`, onclick: () => doImport({ sourceType: 'fixture', fixtureId: x.id }) }, `นำเข้า${x.label}`))),
+      h('h4', null, 'ตัวสกัดร่าง'),
+      h('label', { class: 'field' }, 'ใช้ตัวสกัด', mode),
+      h('p', { class: 'mute', tid: 'extractor-status' }, ai
+        ? `AI จริง: เปิด — ${status.liveProvider.verifierModel ? 'AI ตัวแรกอ่านบันทึกประชุมแล้วเขียนร่างพร้อมอ้างบรรทัดหลักฐาน AI ตัวที่สอง (คนละโมเดล) อ่านทวนร่างเทียบกับบันทึกและทักท้วง แล้วตัวแรกแก้ตามหนึ่งรอบ' : 'AI อ่านบันทึกประชุมแล้วเขียนร่างพร้อมอ้างบรรทัดหลักฐาน'} ส่วนการจับคู่งานเดิม การส่งต่อผู้มีอำนาจ และการบันทึก เป็นโค้ดตายตัว และทุกรายการต้องมีคนอนุมัติ · SharePoint: ปิด · ${status.network}`
+        : `AI จริง: ปิด (${status.liveProvider.note}) — ตัวอย่าง A และ B ใช้ผลสำเร็จรูป (${status.extractor}) · SharePoint: ปิด · ${status.network}`),
+      h('h4', null, 'ล้างฐานข้อมูลเดโม'), h('p', { class: 'mute' }, 'ล้างเฉพาะฐานข้อมูลเดโมในเครื่องนี้ (ไฟล์ที่มีป้าย demo-sandbox) แล้ว seed ข้อมูลสมมติใหม่'),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'reset-ok', 'data-testid': 'reset-confirm' }), 'เข้าใจว่าข้อมูลเดโมทั้งหมดจะถูกล้าง'),
       h('button', { class: 'danger', tid: 'reset-demo', onclick: () => (document.getElementById('reset-ok').checked ? act(() => api('demo/reset', { confirm: 'RESET-DEMO' }), 'ล้างและ seed ข้อมูลเดโมใหม่แล้ว') : flash('ต้องติ๊กยืนยันก่อน', true)) }, 'ล้างข้อมูลเดโม')),
   );
@@ -693,7 +700,14 @@ function workRow(w, { mine = false } = {}) {
   const due = w.noDeadline ? 'ไม่มีกำหนดส่ง' : `ส่ง ${fmtDate(w.dueDate)}`;
   return h('div', { class: 'item', tid: `work-${w.id}`, 'data-status': w.status, 'data-due': w.dueDate || '', 'data-owner': w.ownerId, 'data-version': w.version },
     h('div', { class: 'wtitle' }, h('a', { class: 'link', href: `#work/${w.id}` }, h('b', null, w.title))),
-    h('div', { class: 'row' }, chip(w.id), chip(WTYPE[w.type]), chip(WSTATUS[w.status], WCLS[w.status]), dueChip(w), leftChip(w)),
+    h('div', { class: 'row' }, chip(w.id), chip(WTYPE[w.type]),
+      w.can?.status && !['review', 'done'].includes(w.status)
+        ? h('select', { class: `chipsel ${WCLS[w.status]}`, tid: `row-status-${w.id}`, 'aria-label': `สถานะของงาน ${w.title}`, onchange: (e) => moveWork(w, e.target.value) }, moveOpts(w))
+        : chip(WSTATUS[w.status], WCLS[w.status]),
+      w.can?.edit && w.status !== 'done'
+        ? h('label', { class: 'chipdate', title: 'แก้วันส่ง' }, 'ส่ง', h('input', { type: 'date', tid: `row-due-${w.id}`, 'aria-label': `วันส่งของงาน ${w.title}`, value: w.dueDate || '',
+          onchange: (e) => { if (e.target.value && e.target.value !== w.dueDate) act(() => api(`work/${encodeURIComponent(w.id)}/edit`, { version: w.version, dueDate: e.target.value }), `เปลี่ยนวันส่งของ “${w.title}” แล้ว และแจ้งเจ้าของงานในแอป`); } })) : null,
+      dueChip(w), leftChip(w)),
     mine ? h('div', { class: 'mute small' }, `${due} · ${where}${w.delegatorName ? ` · ผู้จ่ายงาน ${w.delegatorName}` : ''}`)
       : h('div', { class: 'mute small who' }, avatar(w.ownerId, w.ownerName), `${w.ownerName} · ${due} · ${where}${w.delegatorName ? ` · ผู้จ่ายงาน ${w.delegatorName}` : ''} · เวอร์ชัน ${w.version}`),
     w.kpis.length ? h('div', { class: 'row' }, w.kpis.map((k) => chip(`KPI ${k.id} ${k.name} · ${k.link === 'direct' ? 'ลิงก์ตรง' : `สืบทอดจาก${k.via}`}`, k.link === 'direct' ? 'kind' : ''))) : mine ? null : h('div', { class: 'mute small' }, 'ยังไม่มีลิงก์ KPI'));
@@ -771,7 +785,7 @@ async function viewWork(arg) {
         h('div', { class: 'row' }, chip('ร่าง', 'mock'), chip(x.waitingId === S.actor ? 'รอคุณ' : `รอ ${x.waitingName || 'ผู้นำประชุม'}`, x.waitingId === S.actor ? 'warn' : ''),
           h('span', { class: 'mute small' }, `${x.ownerName || 'ยังไม่มีคนทำ'} · ${x.noDeadline ? 'ไม่มีกำหนดส่ง' : x.dueDate ? `ส่ง ${shortDate(x.dueDate)}` : 'ยังไม่มีวันส่ง'} · ${x.meetingTitle}`))))) : null,
     h('section', { class: 'card' }, h('h2', null, 'งาน'),
-      h('div', { class: 'row seg-ctl', tid: 'work-modes' }, modes.map(([v, l]) => h('button', { class: S.workMode === v ? '' : 'ghost', tid: `mode-${v}`, 'aria-pressed': String(S.workMode === v), onclick: () => { S.workMode = v; render(); } }, l))),
+      h('div', { class: 'row seg-ctl', tid: 'work-modes' }, modes.map(([v, l]) => h('button', { class: S.workMode === v ? '' : 'ghost', tid: `mode-${v}`, 'aria-pressed': String(S.workMode === v), onclick: () => { S.workMode = v; store.set('mai1.workMode', v); render(); } }, l))),
       h('div', { class: 'row searchrow' }, search, h('button', { class: 'ghost', tid: 'work-search-go', onclick: () => { f.q = search.value.trim(); render(); } }, 'ค้นหา'),
         f.q ? h('button', { class: 'ghost', tid: 'work-search-clear', onclick: () => { f.q = ''; render(); } }, 'ล้างคำค้น') : null),
       h('div', { class: 'row whose', tid: 'work-whose' },
@@ -1122,7 +1136,7 @@ async function doRender() {
     h('button', { class: 'ghost navmore', type: 'button', tid: 'tab-more', 'aria-expanded': String(moreOpen), onclick: () => { S.navMore = !moreOpen; render(); } }, moreOpen ? 'เพิ่มเติม ▴' : 'เพิ่มเติม ▾'),
     ...(moreOpen ? more.map((name) => tab(name, 'minor')) : []));
   const me = S.ref.people.find((p) => p.id === S.actor);
-  document.getElementById('actor-roles').textContent = me?.roles.length ? th(me.roles.map((x) => `${x.label} (${x.scopeId})${x.delegated ? ' รับมอบอำนาจ' : ''}`).join(' · ')) : 'ไม่มีบทบาทอนุมัติ';
+  document.getElementById('actor-roles').textContent = me?.roles.length ? th([...new Set(me.roles.map((x) => `${x.label}${x.delegated ? ' (รับมอบอำนาจ)' : ''}`))].join(' · ')) : 'ไม่มีบทบาทอนุมัติ';
   try { await VIEWS[r.name](r.arg); } catch (e) { mount(h('section', { class: 'card' }, h('p', { class: 'block' }, e.message))); }
   main.dataset.ready = String(Date.now());
 }
@@ -1137,6 +1151,8 @@ async function loadRef() {
 
 async function boot() {
   S.cardMode = store.get('mai1.cards') === 'full' ? 'full' : 'compact';
+  S.expert = store.get('mai1.expert') === '1';
+  S.workMode = ['list', 'board', 'calendar'].includes(store.get('mai1.workMode')) ? store.get('mai1.workMode') : (window.innerWidth >= 900 ? 'board' : 'list');
   const status = await api('status');
   S.locked = status.signedInAs || null;
   await loadRef();
