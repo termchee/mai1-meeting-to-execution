@@ -166,6 +166,7 @@ function proposalCard(p) {
   }
   add('ผู้จ่ายงาน (Delegator)', p.reviewerName ? `${p.reviewerName} · ${th(p.reviewRoleLabel)}` : 'ยังไม่มี');
 
+  if (p.facilitatorName) addMore('ผู้นัดประชุม (Facilitator)', p.facilitatorName, idTag(p.facilitatorId));
   if (p.scopeId) addMore('ขอบเขต', `${p.scopeType === 'project' ? 'โปรเจกต์' : p.scopeType === 'org' ? 'หน่วยงาน (งานทั่วไป)' : p.scopeType} ${p.scopeId}`, p.fieldSources.scope ? h('span', { class: 'mute small' }, ` · ${th(SOURCE[p.fieldSources.scope] || '')}`) : null);
   else if (p.notes.context) addMore('ขอบเขต', h('span', { class: 'block' }, p.notes.context));
   if (p.related) addMore('เกี่ยวข้องกับ', `${p.related.title}${p.related.resultId ? ` → ${p.related.resultId}` : ' (ยังไม่บันทึก)'}`);

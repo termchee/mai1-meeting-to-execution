@@ -128,6 +128,7 @@ export function proposalView(db, p, actorId, segMap = segmentMap(db, p.meeting_r
   return {
     id: p.id, draftKey: p.draft_key, origin: p.origin, kind: p.kind, title: p.title, state: p.state, revision: p.revision,
     meetingId: meeting.id, meetingTitle: meeting.title, revisionId: p.meeting_revision_id,
+    facilitatorId: meeting.coordinator_id, facilitatorName: personName(db, meeting.coordinator_id),
     evidence: evidenceView(db, p, segMap),
     userEvidence: p.user_evidence.map((u) => ({ ...u, byName: personName(db, u.by) })),
     fieldSources: p.field_sources, notes: p.candidates.notes || {},
