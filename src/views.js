@@ -2,7 +2,7 @@
 import { pj } from './db.js';
 import { isIsoDate } from './dates.js';
 import { REASON_TEXT, ROLE_LABEL, computeReasons } from './route.js';
-import { hasWorkAuthority, permissions, redirectTargets } from './review.js';
+import { hasWorkAuthority, permissions, redirectTargets, workDelegator } from './review.js';
 import { getPerson, getWork, meetingOfRevision, orgWithin, parseProposal, segmentMap } from './store.js';
 
 const all = (db, sql, ...a) => db.prepare(sql).all(...a);
@@ -49,6 +49,7 @@ export function workView(db, w) {
     periodKey: w.period_key, type: w.type, status: w.status, dueDate: w.due_date, noDeadline: !!w.no_deadline,
     version: w.version, changeRequestId: w.change_request_id, sourceProposalId: w.source_proposal_id,
     createdAt: w.created_at, updatedAt: w.updated_at, kpis: kpiLinks(db, w),
+    delegatorId: workDelegator(db, w), delegatorName: personName(db, workDelegator(db, w)),
   };
 }
 
@@ -89,7 +90,7 @@ export function workDetail(db, id, actorId = null) {
   const comments = all(db, 'SELECT * FROM work_comment WHERE work_item_id = ? ORDER BY id', w.id)
     .map((c) => ({ id: c.id, authorId: c.author_id, authorName: personName(db, c.author_id), body: c.body, at: c.created_at }));
   const canEdit = !!actorId && hasWorkAuthority(db, w, actorId);
-  return { ...workView(db, w), trail, changeRequest: cr, comments, audit: auditList(db, { entityId: w.id }), permissions: { canEdit, canSetStatus: canEdit || w.owner_id === actorId } };
+  return { ...workView(db, w), trail, changeRequest: cr, comments, audit: auditList(db, { entityId: w.id }), permissions: { canEdit, canSetStatus: canEdit || w.owner_id === actorId, canReview: w.status === 'review' && !!actorId && (canEdit || workDelegator(db, w) === actorId) } };
 }
 
 const DIFF_LABEL = { dueDate: 'วันส่ง', status: 'สถานะ' };
@@ -263,6 +264,7 @@ export function home(db, actorId, today) {
   return {
     queueCount: queue(db, actorId).length,
     work: mine.map((w) => ({ ...w, overdue: !!(w.dueDate && isIsoDate(today) && w.dueDate < today) })),
+    toReview: workList(db, {}).filter((w) => w.status === 'review' && w.delegatorId === actorId),
     notices, unread: notices.filter((n) => !n.read).length,
     isCoordinator: !!one(db, "SELECT 1 AS x FROM meeting WHERE coordinator_id = ? OR owner_id = ? LIMIT 1", actorId ?? '', actorId ?? '')
       || !!one(db, "SELECT 1 AS x FROM role_assignment WHERE person_id = ? AND role IN ('mac','meeting_owner') LIMIT 1", actorId ?? ''),

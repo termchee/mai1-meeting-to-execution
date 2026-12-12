@@ -44,8 +44,8 @@ export function permissions(db, meeting, p, actorId) {
   let applyBlock = null;
   if (!open) applyBlock = 'รายการนี้ปิดแล้ว';
   else if (p.kind === 'ask_clarification') applyBlock = 'รายการนี้ยังเป็นคำถาม ต้องระบุรายละเอียดและเปลี่ยนเป็นงาน/ข้อตกลงก่อน';
-  else if (p.state !== 'pending_review') applyBlock = 'ยังไม่มีผู้มีอำนาจรับเรื่อง ผู้ประสานประชุมต้องระบุขอบเขตหรือส่งต่อก่อน';
-  else if (!isReviewer) applyBlock = `ผู้รับเรื่องคือ ${name(db, p.reviewer_id)} ไม่ใช่ผู้ใช้ที่เลือกอยู่`;
+  else if (p.state !== 'pending_review') applyBlock = 'ยังไม่มีผู้มีอำนาจรับเรื่อง ผู้นัดประชุมต้องระบุขอบเขตหรือส่งต่อก่อน';
+  else if (!isReviewer) applyBlock = `ผู้จ่ายงานคือ ${name(db, p.reviewer_id)} ไม่ใช่ผู้ใช้ที่เลือกอยู่`;
   else if (!auth) applyBlock = 'บทบาทของผู้ใช้ที่เลือกไม่มีอำนาจยืนยันรายการในขอบเขตนี้';
   else if (reasons.length) applyBlock = `ยังไม่พร้อมยืนยัน: ${reasons.map((r) => REASON_TEXT[r] || r).join(' · ')}`;
   return {
@@ -111,7 +111,7 @@ export function edit(db, id, revision, actorId, edits) {
     const needMeta = keys.some((k) => !ASSIGN_KEYS.includes(k));
     if ((needMeta && !perm.canEditMeta) || (needAssign && !perm.canAssign)) {
       throw new AppError(403, 'forbidden', needAssign && !perm.canAssign
-        ? 'เฉพาะผู้รับเรื่องที่มีอำนาจในขอบเขตนี้เท่านั้นที่กำหนดผู้รับผิดชอบหรือวันส่งได้'
+        ? 'เฉพาะผู้จ่ายงานที่มีอำนาจในขอบเขตนี้เท่านั้นที่กำหนดผู้รับผิดชอบงานหรือวันส่งได้'
         : 'ผู้ใช้ที่เลือกไม่มีสิทธิ์แก้ข้อเสนอนี้');
     }
     const before = {};
@@ -147,7 +147,7 @@ export function edit(db, id, revision, actorId, edits) {
       reroute = true;
     }
     if ('ownerId' in edits) {
-      if (p.kind !== 'create_task') throw new AppError(422, 'bad_edit', 'กำหนดผู้รับผิดชอบได้เฉพาะข้อเสนองานใหม่ (Phase 1 ไม่เปลี่ยนเจ้าของงานเดิม)');
+      if (p.kind !== 'create_task') throw new AppError(422, 'bad_edit', 'กำหนดผู้รับผิดชอบงานได้เฉพาะข้อเสนองานใหม่ (Phase 1 ไม่เปลี่ยนเจ้าของงานเดิม)');
       const person = getPerson(db, String(edits.ownerId));
       if (!person || !person.active) throw new AppError(422, 'bad_owner', 'ไม่พบบุคคลที่เลือก');
       mark('owner', p.owner_id, person.id);
@@ -165,7 +165,7 @@ export function edit(db, id, revision, actorId, edits) {
     }
     if ('noDeadline' in edits) {
       if (p.kind !== 'create_task' || edits.noDeadline !== true) throw new AppError(422, 'bad_edit', 'ยืนยัน "ไม่มีกำหนดส่ง" ได้เฉพาะข้อเสนองานใหม่');
-      mark('due', p.due_date, 'ไม่มีกำหนดส่ง (ยืนยันโดยผู้ตรวจ)');
+      mark('due', p.due_date, 'ไม่มีกำหนดส่ง (ยืนยันโดยผู้จ่ายงาน)');
       p.due_date = null;
       p.no_deadline = 1;
       p.field_sources.due = 'user_no_deadline';
@@ -213,7 +213,7 @@ export function redirect(db, id, revision, actorId, { toPersonId, reason } = {})
     const why = String(reason || '').trim();
     if (why.length < 3 || why.length > 500) throw new AppError(422, 'bad_reason', 'ต้องระบุเหตุผลในการส่งต่อ');
     const to = getPerson(db, String(toPersonId));
-    if (!to || !to.active) throw new AppError(422, 'bad_person', 'ไม่พบผู้รับเรื่องที่เลือก');
+    if (!to || !to.active) throw new AppError(422, 'bad_person', 'ไม่พบผู้จ่ายงานที่เลือก');
     const before = { reviewer: p.reviewer_id, role: p.review_role, state: p.state };
     const match = authorityOptions(p).find((o) => holders(db, o.role, o.scopeType, o.scopeId).includes(to.id));
     const toCoord = isCoordinator(db, meeting, to.id) || isMeetingOwner(db, meeting, to.id);
@@ -258,7 +258,7 @@ export function decide(db, id, revision, actorId, { action, note } = {}) {
     requireOpen(p);
     requireRevision(p, revision);
     if (!permissions(db, meeting, p, actorId).canDecide) {
-      throw new AppError(403, 'forbidden', 'เฉพาะผู้รับเรื่องของรายการนี้เท่านั้นที่ปฏิเสธหรือพักรายการได้');
+      throw new AppError(403, 'forbidden', 'เฉพาะผู้จ่ายงานของรายการนี้เท่านั้นที่ปฏิเสธหรือพักรายการได้');
     }
     const before = { state: p.state };
     Object.assign(p, {
@@ -314,7 +314,7 @@ function fail(status, code, message, extra) {
 
 function createWorkItem(db, p) {
   const owner = getPerson(db, p.owner_id);
-  if (!owner || !owner.active) fail(422, 'not_ready', 'ยังไม่มีผู้รับผิดชอบที่ถูกต้อง');
+  if (!owner || !owner.active) fail(422, 'not_ready', 'ยังไม่มีผู้รับผิดชอบงานที่ถูกต้อง');
   if (!p.no_deadline && !isIsoDate(p.due_date)) fail(422, 'not_ready', 'ยังไม่มีวันส่งที่ถูกต้อง');
   let id;
   if (p.project_id) {
@@ -407,8 +407,8 @@ function applyInTx(db, { proposalId, revision, idempotencyKey }, actorId) {
   if (p.kind === 'ask_clarification') fail(422, 'not_ready', 'รายการนี้ยังเป็นคำถาม ยืนยันไม่ได้');
   if (p.state !== 'pending_review') fail(409, 'not_routed', 'รายการนี้ยังไม่มีผู้มีอำนาจรับเรื่อง');
   if (p.reviewer_id !== actorId || !hasAuthority(db, meeting, p, actorId)) {
-    const need = authorityOptions(p).map((o) => `${ROLE_LABEL[o.role]} ของ ${o.scopeId}`).join(' / ') || 'ผู้ประสานประชุม';
-    fail(403, 'forbidden', `${name(db, actorId)} ไม่มีอำนาจยืนยันรายการนี้ ผู้รับเรื่องคือ ${name(db, p.reviewer_id)} (${need})`);
+    const need = authorityOptions(p).map((o) => `${ROLE_LABEL[o.role]} ของ ${o.scopeId}`).join(' / ') || 'ผู้นัดประชุม';
+    fail(403, 'forbidden', `${name(db, actorId)} ไม่มีอำนาจยืนยันรายการนี้ ผู้จ่ายงานคือ ${name(db, p.reviewer_id)} (${need})`);
   }
   const reasons = computeReasons(p);
   if (reasons.length) fail(422, 'not_ready', `ยังไม่พร้อมยืนยัน: ${reasons.map((r) => REASON_TEXT[r] || r).join(' · ')}`, { reasons });
@@ -489,7 +489,7 @@ export function manualDraft(db, meetingId, actorId, body) {
     const meeting = db.prepare('SELECT * FROM meeting WHERE id = ?').get(String(meetingId));
     if (!meeting) throw new AppError(404, 'not_found', 'ไม่พบการประชุมนี้');
     if (!(isCoordinator(db, meeting, actorId) || isMeetingOwner(db, meeting, actorId))) {
-      throw new AppError(403, 'forbidden', 'เฉพาะผู้ประสานประชุมหรือเจ้าของการประชุมเท่านั้นที่สร้างข้อเสนอด้วยมือได้');
+      throw new AppError(403, 'forbidden', 'เฉพาะผู้นัดประชุมหรือเจ้าของการประชุมเท่านั้นที่สร้างข้อเสนอด้วยมือได้');
     }
     const rev = db.prepare('SELECT * FROM meeting_revision WHERE meeting_id = ? ORDER BY revision DESC LIMIT 1').get(meeting.id);
     const b = body && typeof body === 'object' ? body : {};
@@ -551,7 +551,7 @@ export function editWork(db, id, actorId, { title, ownerId, dueDate, noDeadline,
       next.title = t;
     }
     if (ownerId !== undefined) {
-      if (!getPerson(db, String(ownerId))) throw new AppError(422, 'bad_owner', 'ไม่พบผู้รับผิดชอบที่เลือก');
+      if (!getPerson(db, String(ownerId))) throw new AppError(422, 'bad_owner', 'ไม่พบผู้รับผิดชอบงานที่เลือก');
       next.owner_id = String(ownerId);
     }
     if (noDeadline === true) { next.due_date = null; next.no_deadline = 1; } else if (dueDate !== undefined) {
@@ -575,18 +575,65 @@ export function editWork(db, id, actorId, { title, ownerId, dueDate, noDeadline,
   });
 }
 
+/**
+ * The person who handed the work out and checks it when it comes back: whoever approved the proposal that
+ * created it, or else the authority of the scope it sits in. Null when there is nobody but the owner.
+ */
+export function workDelegator(db, w) {
+  if (w.source_proposal_id) {
+    const by = db.prepare('SELECT decided_by FROM proposal WHERE id = ?').get(w.source_proposal_id)?.decided_by;
+    if (by && getPerson(db, by)?.active) return by;
+  }
+  const list = w.project_id ? holders(db, 'project_owner', 'project', w.project_id)
+    : w.routine_template_id ? holders(db, 'process_owner', 'routine', w.routine_template_id)
+      : holders(db, 'department_manager', 'org', w.org_unit_id);
+  return list[0] || null;
+}
+
+const canCheck = (db, w, actorId) => !!actorId && (workDelegator(db, w) === actorId || hasWorkAuthority(db, w, actorId));
+
+/**
+ * The owner moves their own work. "done" from the owner does not close it: it goes to the delegator as
+ * "review", and only the delegator's acceptance makes it done. Sending it back is returnWork().
+ */
 export function setWorkStatus(db, id, actorId, { status, version } = {}) {
   return tx(db, () => {
     const w = getWork(db, String(id));
     if (!w) throw new AppError(404, 'not_found', 'ไม่พบงานนี้');
     if (!WORK_STATUS.includes(status)) throw new AppError(422, 'bad_status', 'สถานะไม่ถูกต้อง');
-    if (w.owner_id !== actorId && !hasWorkAuthority(db, w, actorId)) {
+    const checker = canCheck(db, w, actorId);
+    if (w.owner_id !== actorId && !checker) {
       throw new AppError(403, 'forbidden', 'เปลี่ยนสถานะได้เฉพาะเจ้าของงานหรือผู้มีอำนาจของงานนั้น');
     }
     if (Number(version) !== w.version) throw new AppError(409, 'version_conflict', 'งานนี้ถูกแก้ไขไปแล้ว กรุณาโหลดใหม่', { currentVersion: w.version });
-    db.prepare('UPDATE work_item SET status = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').run(status, nowIso(), w.id, w.version);
-    audit(db, { actorId, action: 'work_status', entityType: 'work_item', entityId: w.id, before: { status: w.status, version: w.version }, after: { status, version: w.version + 1 } });
-    if (w.owner_id !== actorId) notify(db, w.owner_id, 'work_status', w.id, `${name(db, actorId)} เปลี่ยนสถานะงาน ${w.id} ของคุณ`);
+    const delegator = workDelegator(db, w);
+    const next = status === 'done' && !checker && delegator ? 'review' : status;
+    if (next === w.status) throw new AppError(422, 'no_change', next === 'review' ? 'งานนี้ส่งให้ผู้จ่ายงานตรวจรับแล้ว กำลังรอผล' : 'งานอยู่ในสถานะนี้อยู่แล้ว');
+    db.prepare('UPDATE work_item SET status = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').run(next, nowIso(), w.id, w.version);
+    audit(db, { actorId, action: 'work_status', entityType: 'work_item', entityId: w.id, before: { status: w.status, version: w.version }, after: { status: next, version: w.version + 1 } });
+    const who = name(db, actorId);
+    if (next === 'review') notify(db, delegator, 'work_review', w.id, `${who} ส่งงาน ${w.id} “${w.title}” ให้คุณตรวจรับ`);
+    else if (next === 'done' && w.status === 'review' && w.owner_id !== actorId) notify(db, w.owner_id, 'work_accepted', w.id, `${who} ตรวจรับงาน ${w.id} ของคุณแล้ว งานเสร็จสมบูรณ์`);
+    else if (w.owner_id !== actorId) notify(db, w.owner_id, 'work_status', w.id, `${who} เปลี่ยนสถานะงาน ${w.id} ของคุณ`);
+    return getWork(db, w.id);
+  });
+}
+
+/** The delegator sends work that was handed in back to its owner, with a comment saying what to fix. */
+export function returnWork(db, id, actorId, { comment, version } = {}) {
+  return tx(db, () => {
+    const w = getWork(db, String(id));
+    if (!w) throw new AppError(404, 'not_found', 'ไม่พบงานนี้');
+    if (w.status !== 'review') throw new AppError(422, 'not_in_review', 'ส่งกลับได้เฉพาะงานที่รอตรวจรับ');
+    if (!canCheck(db, w, actorId)) throw new AppError(403, 'forbidden', 'ส่งงานกลับได้เฉพาะผู้จ่ายงานหรือผู้มีอำนาจของงานนั้น');
+    if (Number(version) !== w.version) throw new AppError(409, 'version_conflict', 'งานนี้ถูกแก้ไขไปแล้ว กรุณาโหลดใหม่', { currentVersion: w.version });
+    const text = typeof comment === 'string' ? comment.trim() : '';
+    if (text.length < 3) throw new AppError(422, 'empty_comment', 'ต้องเขียนว่าต้องแก้หรือทำเพิ่มอะไร ก่อนส่งงานกลับ');
+    if (text.length > 1000) throw new AppError(422, 'comment_too_long', 'ความเห็นยาวเกิน 1,000 ตัวอักษร');
+    db.prepare('UPDATE work_item SET status = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ?').run('rework', nowIso(), w.id, w.version);
+    db.prepare('INSERT INTO work_comment (work_item_id, author_id, body, created_at) VALUES (?,?,?,?)').run(w.id, actorId, `ส่งกลับแก้ไข: ${text}`, nowIso());
+    audit(db, { actorId, action: 'work_return', entityType: 'work_item', entityId: w.id, before: { status: 'review', version: w.version }, after: { status: 'rework', version: w.version + 1 }, note: `ส่งกลับแก้ไข (${text.length} ตัวอักษร)` });
+    notify(db, w.owner_id, 'work_returned', w.id, `${name(db, actorId)} ส่งงาน ${w.id} กลับให้คุณแก้ไข: ${text.slice(0, 120)}`);
     return getWork(db, w.id);
   });
 }

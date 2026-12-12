@@ -51,7 +51,7 @@ CREATE TABLE work_item (
   org_unit_id TEXT NOT NULL REFERENCES org_unit(id), project_id TEXT REFERENCES project(id),
   routine_template_id TEXT REFERENCES routine_template(id), period_key TEXT,
   type TEXT NOT NULL CHECK (type IN ('project_task','ad_hoc','routine_occurrence')),
-  status TEXT NOT NULL CHECK (status IN ('todo','in_progress','blocked','done')),
+  status TEXT NOT NULL CHECK (status IN ('todo','in_progress','blocked','review','rework','done')),
   due_date TEXT, no_deadline INTEGER NOT NULL DEFAULT 0,
   change_request_id TEXT, source_proposal_id TEXT,
   version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,

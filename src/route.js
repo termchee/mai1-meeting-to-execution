@@ -9,7 +9,7 @@ export const OPEN_STATES = ['pending_routing', 'pending_clarification', 'pending
 const REQUEST_KINDS = ['create_routine_request', 'change_routine_request', 'change_process_request'];
 
 export const ROLE_LABEL = {
-  meeting_owner: 'Meeting Owner', mac: 'ผู้ประสานประชุม (MAC)', decision_owner: 'Decision Owner',
+  meeting_owner: 'Meeting Owner', mac: 'ผู้นัดประชุม (Facilitator)', decision_owner: 'Decision Owner',
   project_owner: 'Project Owner', department_manager: 'Department Manager', process_owner: 'Process Owner',
   kpi_authority: 'KPI Approval Authority', project_approval: 'Project Approval Authority',
 };
@@ -131,19 +131,19 @@ export function routeProposal(db, meeting, p) {
 
   if (p.kind === 'ask_clarification') {
     return notes.context
-      ? toMac('pending_routing', 'R10', `ยังไม่ทราบขอบเขตงาน (${notes.context}) → พักไว้ที่ผู้ประสานประชุม ไม่ส่งต่อให้ผู้บริหารโดยอัตโนมัติ`)
-      : toMac('pending_clarification', 'R10', 'รายละเอียดไม่พอ → ผู้ประสานประชุมถามเพิ่มก่อนส่งต่อ');
+      ? toMac('pending_routing', 'R10', `ยังไม่ทราบขอบเขตงาน (${notes.context}) → พักไว้ที่ผู้นัดประชุม ไม่ส่งต่อให้ผู้บริหารโดยอัตโนมัติ`)
+      : toMac('pending_clarification', 'R10', 'รายละเอียดไม่พอ → ผู้นัดประชุมถามเพิ่มก่อนส่งต่อ');
   }
   if (p.kind === 'record_idea' || p.kind === 'no_action') {
-    return toMac('pending_review', 'R11', 'ไอเดีย/ไม่ใช่งาน → ผู้ประสานประชุมตรวจว่าจะเก็บไว้หรือไม่');
+    return toMac('pending_review', 'R11', 'ไอเดีย/ไม่ใช่งาน → ผู้นัดประชุมตรวจว่าจะเก็บไว้หรือไม่');
   }
   if (['update_task', 'update_routine_occurrence'].includes(p.kind) && !p.target_id) {
-    return toMac('pending_routing', 'R10', 'ยังระบุงานเดิมที่จะแก้ไม่ได้ → ผู้ประสานประชุมเลือกงานหรือขอบเขตก่อน');
+    return toMac('pending_routing', 'R10', 'ยังระบุงานเดิมที่จะแก้ไม่ได้ → ผู้นัดประชุมเลือกงานหรือขอบเขตก่อน');
   }
 
   const { rule, label, prefs } = preference(p);
   if (!prefs.length) {
-    return toMac('pending_routing', 'R10', 'ไม่มีบริบทหน่วยงาน/โปรเจกต์ → ผู้ประสานประชุมระบุขอบเขตก่อน');
+    return toMac('pending_routing', 'R10', 'ไม่มีบริบทหน่วยงาน/โปรเจกต์ → ผู้นัดประชุมระบุขอบเขตก่อน');
   }
   for (const o of prefs) {
     const h = holders(db, o.role, o.scopeType, o.scopeId);
@@ -154,17 +154,17 @@ export function routeProposal(db, meeting, p) {
       };
     }
     if (h.length > 1) {
-      return toMac('pending_routing', 'R10', `มีผู้ถือบทบาท ${ROLE_LABEL[o.role]} ของ ${o.scopeId} มากกว่าหนึ่งคน (${h.join(', ')}) → ผู้ประสานประชุมเลือกผู้รับเรื่อง`);
+      return toMac('pending_routing', 'R10', `มีผู้ถือบทบาท ${ROLE_LABEL[o.role]} ของ ${o.scopeId} มากกว่าหนึ่งคน (${h.join(', ')}) → ผู้นัดประชุมเลือกผู้จ่ายงาน`);
     }
   }
   const wanted = prefs.map((o) => `${ROLE_LABEL[o.role]} ของ ${o.scopeId}`).join(' / ');
-  return toMac('pending_routing', 'R10', `ไม่พบผู้ถือบทบาทที่กำหนด (${wanted}) → พักไว้ที่ผู้ประสานประชุม ไม่เดาผู้มีอำนาจเอง`);
+  return toMac('pending_routing', 'R10', `ไม่พบผู้ถือบทบาทที่กำหนด (${wanted}) → พักไว้ที่ผู้นัดประชุม ไม่เดาผู้มีอำนาจเอง`);
 }
 
 export const REASON_TEXT = {
   context_missing: 'ยังไม่ทราบว่าเป็นงานของโปรเจกต์หรือหน่วยงานใด',
-  owner_missing: 'ยังไม่ระบุผู้รับผิดชอบ',
-  owner_ambiguous: 'ชื่อผู้รับผิดชอบตรงกับหลายคนหรือไม่พบในขอบเขต ต้องเลือกเอง',
+  owner_missing: 'ยังไม่ระบุผู้รับผิดชอบงาน',
+  owner_ambiguous: 'ชื่อผู้รับผิดชอบงานตรงกับหลายคนหรือไม่พบในขอบเขต ต้องเลือกเอง',
   due_missing: 'ยังไม่มีวันส่ง (ต้องระบุวัน หรือยืนยันว่าไม่มีกำหนด)',
   due_ambiguous: 'วันส่งในข้อความไม่ชัดเจน ต้องระบุเอง',
   possible_duplicate: 'อาจซ้ำกับงานที่มีอยู่ ต้องตัดสินใจก่อน',

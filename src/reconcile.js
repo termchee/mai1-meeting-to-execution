@@ -112,7 +112,7 @@ export function buildProposal(db, meeting, revisionId, segMap, draft, origin = '
         p.owner_candidates = r.candidates;
         if (r.id) { p.owner_id = r.id; p.field_sources.owner = 'transcript'; }
         else notes.owner = r.candidates.length ? 'ชื่อนี้ตรงกับหลายคน' : 'ไม่พบชื่อนี้ในขอบเขตของการประชุม';
-      } else notes.owner = 'ชื่อผู้รับผิดชอบที่เสนอไม่ปรากฏในข้อความหลักฐาน จึงไม่นำมาใช้';
+      } else notes.owner = 'ชื่อผู้รับผิดชอบงานที่เสนอไม่ปรากฏในข้อความหลักฐาน จึงไม่นำมาใช้';
     }
     p.due_text = draft.dueText || null;
     resolveDueInto(p, draft.dueText, meeting, p.evidence, (d) => { p.due_date = d; });

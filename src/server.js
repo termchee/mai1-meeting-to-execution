@@ -110,6 +110,7 @@ async function api(db, req, url, actorId, live) {
   if (path[0] === 'work' && path[2] === 'comments') return views.workDetail(db, review.addComment(db, path[1], actorId, body).id, actorId);
   if (path[0] === 'notices' && path[1] === 'read') return views.markNoticesRead(db, actorId);
   if (path[0] === 'work' && path[2] === 'edit') return views.workDetail(db, review.editWork(db, path[1], actorId, body).id, actorId);
+  if (path[0] === 'work' && path[2] === 'return') return views.workDetail(db, review.returnWork(db, path[1], actorId, body).id, actorId);
   if (path[0] === 'work' && path[2] === 'status') return views.workView(db, review.setWorkStatus(db, path[1], actorId, body));
   if (path[0] === 'demo' && path[1] === 'reset') {
     if (body.confirm !== 'RESET-DEMO') throw new AppError(422, 'not_confirmed', 'ต้องยืนยันการล้างข้อมูลเดโม');

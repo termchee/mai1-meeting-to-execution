@@ -114,7 +114,7 @@ async function desktop(browser) {
   check('AT-02', 'S05 เป็นไอเดีย, S06 รอถามเพิ่ม', (await attr(page, 'proposal-S05', 'data-kind')) === 'record_idea' && (await attr(page, 'proposal-S06', 'data-state')) === 'pending_clarification');
   check('AT-02', 'หลักฐานอ้างช่วง S01 และ S02', (await count(page, `${t('proposal-S01')} ${t('evidence-S01')}`)) === 1 && (await count(page, `${t('proposal-S01')} ${t('evidence-S02')}`)) === 1);
   check('AT-02', 'ก่อนยืนยัน จำนวนงานยังเป็น 6', (await apiGet(page, 'work')).length === 6);
-  check('AT-02', 'ผู้ประสาน (U-COORD) กดยืนยัน S01 ไม่ได้', await page.locator(t('apply-S01')).isDisabled());
+  check('AT-02', 'ผู้นัดประชุม (U-COORD) กดยืนยัน S01 ไม่ได้', await page.locator(t('apply-S01')).isDisabled());
   await setActor(page, 'U-HEAD');
   await nav(page, 'queue');
   check('AT-02', 'คิวของหัวหน้าประชุมมี S01 และ S03', (await count(page, t('proposal-S01'))) === 1 && (await count(page, t('proposal-S03'))) === 1);
@@ -154,8 +154,8 @@ async function desktop(browser) {
   const expected = { B01: 'U-CHAIR', B03: 'U-PM', B05: 'U-PM', B06: 'U-MGR', B07: 'U-PROC', B08: 'U-CHAIR', B09: 'U-KPI', B10: 'U-CHAIR', B11: 'U-MAC', B12: 'U-MAC', B13: 'U-PROC' };
   const got = {};
   for (const k of Object.keys(expected)) got[k] = await attr(page, `proposal-${k}`, 'data-reviewer');
-  check('AT-03', 'ผู้รับเรื่องของทุกข้อเสนอตรงตามตาราง routing', JSON.stringify(got) === JSON.stringify(expected), JSON.stringify(got));
-  check('AT-03', 'B12 พักที่ผู้ประสาน (pending_routing) ไม่ถูกส่งให้ผู้บริหาร', (await attr(page, 'proposal-B12', 'data-state')) === 'pending_routing');
+  check('AT-03', 'ผู้จ่ายงานของทุกข้อเสนอตรงตามตาราง routing', JSON.stringify(got) === JSON.stringify(expected), JSON.stringify(got));
+  check('AT-03', 'B12 พักที่ผู้นัดประชุม (pending_routing) ไม่ถูกส่งให้ผู้บริหาร', (await attr(page, 'proposal-B12', 'data-state')) === 'pending_routing');
   await shot(page, '01-inbox-fixture-B', false);
   const queues = {};
   for (const [actor, n] of [['U-CHAIR', 3], ['U-PM', 2], ['U-MGR', 1], ['U-PROC', 2], ['U-KPI', 1], ['U-MAC', 2], ['U-OTHER', 0]]) {
@@ -193,11 +193,11 @@ async function desktop(browser) {
   check('AT-20', 'ส่งต่อให้คนที่ไม่มีบทบาทในขอบเขตถูกปฏิเสธ', /ไม่มีบทบาท/.test(redirErr), redirErr);
   await page.click(`${t('reroute-box-B05')} summary`);
   await page.selectOption(t('reroute-to-B05'), 'U-OTHER');
-  check('AT-20', 'เปลี่ยนผู้รับเรื่องในการ์ด: เลือกคนที่ไม่มีอำนาจ ปุ่มยืนยันถูกปิดพร้อมเหตุผล', (await page.locator(t('reroute-B05')).isDisabled()) && /ไม่มีบทบาท/.test(await page.textContent(t('reroute-block-B05'))));
+  check('AT-20', 'เปลี่ยนผู้จ่ายงานในการ์ด: เลือกคนที่ไม่มีอำนาจ ปุ่มยืนยันถูกปิดพร้อมเหตุผล', (await page.locator(t('reroute-B05')).isDisabled()) && /ไม่มีบทบาท/.test(await page.textContent(t('reroute-block-B05'))));
   await page.fill(t('reroute-q-B05'), 'U-CHAIR');
   await page.selectOption(t('reroute-to-B05'), 'U-CHAIR');
   await page.fill(t('reroute-why-B05'), 'หัวหน้าประชุมขอดูก่อน');
-  check('AT-20', 'เปลี่ยนผู้รับเรื่องในการ์ด: เลือกคนที่มีอำนาจ ปุ่มยืนยันเปิด', !(await page.locator(t('reroute-B05')).isDisabled()));
+  check('AT-20', 'เปลี่ยนผู้จ่ายงานในการ์ด: เลือกคนที่มีอำนาจ ปุ่มยืนยันเปิด', !(await page.locator(t('reroute-B05')).isDisabled()));
   await click(page, 'reroute-B05');
   check('AT-20', 'ส่งต่อ B05 ให้ U-CHAIR พร้อมเหตุผล', (await attr(page, 'proposal-B05', 'data-reviewer')) === 'U-CHAIR' && /หัวหน้าประชุมขอดูก่อน/.test(await text(page, 'proposal-B05')));
   await setActor(page, 'U-CHAIR');
@@ -240,10 +240,10 @@ async function desktop(browser) {
   check('AT-03', 'U-PM ยืนยัน B03 หลังโหลดใหม่ → W-ROUTE-12 ID เดิม วันส่ง 2026-12-11 เจ้าของเดิม', w12.dueDate === '2026-12-11' && w12.ownerId === 'U-ART2' && w12.status === 'blocked' && w12.version === 3, JSON.stringify(w12));
 
   // ---- AT-04 owner not specified
-  check('AT-04', 'B05 ยังยืนยันไม่ได้จนกว่าจะเลือกผู้รับผิดชอบ', (await page.locator(t('apply-B05')).isDisabled()) && /ยังไม่ระบุผู้รับผิดชอบ/.test(await text(page, 'reasons-B05')));
+  check('AT-04', 'B05 ยังยืนยันไม่ได้จนกว่าจะเลือกผู้รับผิดชอบงาน', (await page.locator(t('apply-B05')).isDisabled()) && /ยังไม่ระบุผู้รับผิดชอบงาน/.test(await text(page, 'reasons-B05')));
   await page.selectOption(t('owner-B05'), 'U-ART2');
   await click(page, 'save-assign-B05');
-  check('AT-04', 'การเลือกคนถูกเก็บเป็นข้อมูลที่ผู้ตรวจกำหนดเอง', /ผู้ตรวจกำหนดเอง/.test(await text(page, 'proposal-B05')) && (await P('B05')).userEvidence.some((u) => u.field === 'owner' && u.value === 'U-ART2'));
+  check('AT-04', 'การเลือกคนถูกเก็บเป็นข้อมูลที่ผู้ตรวจกำหนดเอง', /ผู้จ่ายงานกำหนดเอง/.test(await text(page, 'proposal-B05')) && (await P('B05')).userEvidence.some((u) => u.field === 'owner' && u.value === 'U-ART2'));
   await shot(page, '02-queue-project-owner-assign');
   await click(page, 'apply-B05');
   await setActor(page, 'U-MGR');
@@ -285,6 +285,30 @@ async function desktop(browser) {
   await nav(page, 'work/R-1211');
   await page.selectOption(t('status-select'), 'done');
   await click(page, 'status-save');
+  const handedIn = (await apiGet(page, 'work/R-1211'));
+  check('LOOP', 'ผู้รับผิดชอบงานกดเสร็จ: งานไปรอตรวจรับที่ผู้จ่ายงาน ยังไม่เสร็จ', handedIn.status === 'review' && handedIn.delegatorId === 'U-PROC' && (await count(page, t('review-wait'))) === 1, handedIn.status);
+  const actorBefore = 'U-MECH';
+  await setActor(page, 'U-PROC');
+  await nav(page, 'home');
+  check('LOOP', 'ผู้จ่ายงานเห็นงานรอตรวจรับในหน้างานของฉัน', (await count(page, `${t('home-review-list')} ${t('work-R-1211')}`)) === 1);
+  await nav(page, 'work/R-1211');
+  const emptyBack = await clickExpectError(page, 'return-work');
+  check('LOOP', 'ส่งกลับโดยไม่เขียนความเห็นถูกปฏิเสธ', /ต้องเขียน/.test(emptyBack), emptyBack);
+  await page.fill(t('return-comment'), 'ขาดรูปถ่ายจุดตรวจที่ 3');
+  await click(page, 'return-work');
+  const sentBack = await apiGet(page, 'work/R-1211');
+  check('LOOP', 'ส่งกลับให้แก้ไข: สถานะเป็น "ส่งกลับแก้ไข" และความเห็นถูกบันทึก', sentBack.status === 'rework' && /ขาดรูปถ่าย/.test(sentBack.comments.at(-1).body), sentBack.status);
+  await setActor(page, 'U-MECH');
+  await nav(page, 'work/R-1211');
+  check('LOOP', 'ผู้รับผิดชอบงานเห็นว่างานถูกส่งกลับ', (await count(page, t('rework-note'))) === 1);
+  await page.selectOption(t('status-select'), 'done');
+  await click(page, 'status-save');
+  await setActor(page, 'U-PROC');
+  await nav(page, 'work/R-1211');
+  await click(page, 'accept-work');
+  check('LOOP', 'ผู้จ่ายงานตรวจรับ: งานเสร็จ', (await apiGet(page, 'work/R-1211')).status === 'done');
+  if (actorBefore) await setActor(page, actorBefore);
+  await nav(page, 'work/R-1211');
   const ctx2 = await apiGet(page, 'context');
   const occ = ctx2.routines.find((r) => r.id === 'RT-INSPECT');
   check('AT-14', 'ปิดรอบ R-1211 แล้ว รอบ R-1204 และแม่แบบไม่ถูกแตะ', occ.occurrences.find((o) => o.id === 'R-1211').status === 'done' && occ.occurrences.find((o) => o.id === 'R-1204').version === 1 && occ.activeVersion === 1 && occ.status === 'active');
@@ -297,6 +321,10 @@ async function desktop(browser) {
   await nav(page, 'work/W-ROUTE-13');
   await page.selectOption(t('status-select'), 'done');
   await click(page, 'status-save');
+  await setActor(page, 'U-CHAIR');
+  await nav(page, 'work/W-ROUTE-13');
+  await click(page, 'accept-work');
+  await setActor(page, 'U-MAY2');
   await nav(page, 'context');
   check('AT-16', 'หลังอนุมัติคำขอ B09 และปิดงาน: เป้าหมายยัง 95% ค่าจริงยัง 92.4% แสดงแยกกัน', (await text(page, 'target-K-ROUTE')) === '95%' && (await text(page, 'actual-K-ROUTE')) === '92.4%', `${await text(page, 'target-K-ROUTE')} / ${await text(page, 'actual-K-ROUTE')}`);
   check('AT-16', 'คำขอเป้า 96 แสดงเป็นคำขอ ไม่ใช่เป้าที่เปลี่ยนแล้ว', /96%/.test(await text(page, 'kpi-request-K-ROUTE')) && /ยังเป็นค่าเดิม/.test(await text(page, 'kpi-request-K-ROUTE')));
@@ -380,7 +408,7 @@ async function desktop(browser) {
   await click(page, 'work-search-clear');
   await click(page, 'mode-board');
   const cols = await page.locator('[data-testid^="col-"]').evaluateAll((els) => els.map((e) => e.dataset.status));
-  check('UX-06', 'กระดานมี 4 คอลัมน์ตามสถานะ และ W-ROUTE-12 อยู่คอลัมน์ "ติดขัด"', cols.join(',') === 'todo,in_progress,blocked,done' && (await count(page, `${t('col-blocked')} ${t('card-W-ROUTE-12')}`)) === 1, cols.join(','));
+  check('UX-06', 'กระดานมี 6 คอลัมน์ตามสถานะ และ W-ROUTE-12 อยู่คอลัมน์ "ติดขัด"', cols.join(',') === 'todo,in_progress,blocked,rework,review,done' && (await count(page, `${t('col-blocked')} ${t('card-W-ROUTE-12')}`)) === 1, cols.join(','));
   await page.dragAndDrop(t('card-W-ROUTE-12'), t('col-in_progress'));
   await page.locator(`${t('col-in_progress')} ${t('card-W-ROUTE-12')}`).waitFor({ timeout: 8000 });
   check('UX-06', 'เจ้าของงานลากการ์ดไปคอลัมน์ "กำลังทำ" แล้วสถานะในฐานข้อมูลเปลี่ยนจริง', (await apiGet(page, 'work/W-ROUTE-12')).status === 'in_progress');
@@ -433,7 +461,7 @@ async function desktop(browser) {
   const up = await page.inputValue(t('paste-text'));
   check('UX-11', 'อัปโหลด .vtt แล้วได้ข้อความทีละบรรทัดพร้อมเวลาและผู้พูด และเติมชื่อประชุมจากชื่อไฟล์', up === 'S01 | 00:00:01 | หัวหน้าประชุม: ตกลงให้สรุปผล\nS02 | 00:00:03 | อาร์ต: รับครับ' && (await page.inputValue(t('paste-title'))) === 'ประชุมทดลอง', up);
   const auto = await page.evaluate((ids) => ids.map((id) => document.querySelector(`[data-testid="${id}"]`)).map((el) => [(el.matches('select,input') ? el : el.querySelector('select')).value, (el.matches('select,input') ? el : el.querySelector('select')).classList.contains('autofilled')]), ['paste-date', 'paste-coordinator', 'paste-project']);
-  check('UX-12', 'อัปโหลดแล้วเติมวันประชุมและผู้ประสานให้ พร้อมบอกที่มา ส่วนโปรเจกต์ที่ไม่มีหลักฐานปล่อยว่าง', /^\d{4}-\d{2}-\d{2}$/.test(auto[0][0]) && auto[0][1] && auto[1][0] === 'U-MAC' && auto[2][0] === '' && /เติมให้อัตโนมัติ .*วันประชุม \(.*ผู้ประสานประชุม \(คือผู้ใช้ที่กำลังนำเข้า\)/.test(await page.textContent(t('paste-autofill-note'))), JSON.stringify(auto));
+  check('UX-12', 'อัปโหลดแล้วเติมวันประชุมและผู้นัดประชุมให้ พร้อมบอกที่มา ส่วนโปรเจกต์ที่ไม่มีหลักฐานปล่อยว่าง', /^\d{4}-\d{2}-\d{2}$/.test(auto[0][0]) && auto[0][1] && auto[1][0] === 'U-MAC' && auto[2][0] === '' && /เติมให้อัตโนมัติ .*วันประชุม \(.*ผู้นัดประชุม \(คือผู้ใช้ที่กำลังนำเข้า\)/.test(await page.textContent(t('paste-autofill-note'))), JSON.stringify(auto));
   await page.selectOption(t('paste-org'), 'O-OTHER');
   await page.fill(t('paste-text'), up + '\nS03 | 00:00:07 | คุณชัย: งานของ P-ROUTE เลื่อนไปก่อน');
   await page.click(t('paste-autofill'));
@@ -510,7 +538,7 @@ async function desktop(browser) {
   check('AT-07', 'transcript ฉบับแก้ไข (รหัสแหล่งเดิม เนื้อหาใหม่) → เป็นฉบับที่ 2 ติดธงให้ตรวจทาน ไม่สร้างการประชุมใหม่', m2.revisions.length === 2 && m2.revisions[1].importState === 'revised_needs_review' && m2.revisions[0].importState === 'superseded' && /ฉบับแก้ไข/.test(await text(page, 'meeting-header')));
   check('AT-07', 'งานที่บันทึกแล้วไม่ถูกแก้อัตโนมัติ และรายการค้างต้องตรวจทานใหม่อย่างชัดแจ้ง', JSON.stringify(await apiGet(page, 'work')) === snapshot && /บันทึกประชุม ?ต้นทางถูกแก้ไข/.test(await text(page, 'reasons-B12')));
   await click(page, 'ack-B12');
-  check('AT-07', 'ผู้ประสานยืนยันการตรวจทานแล้ว ธงหายและมีบันทึกในประวัติ', !/บันทึกประชุม ?ต้นทางถูกแก้ไข/.test(await text(page, 'reasons-B12')) && (await apiGet(page, `audit?proposalId=${(await P('B12')).id}`)).some((e) => e.action === 'ack_source_revision'));
+  check('AT-07', 'ผู้นัดประชุมยืนยันการตรวจทานแล้ว ธงหายและมีบันทึกในประวัติ', !/บันทึกประชุม ?ต้นทางถูกแก้ไข/.test(await text(page, 'reasons-B12')) && (await apiGet(page, `audit?proposalId=${(await P('B12')).id}`)).some((e) => e.action === 'ack_source_revision'));
 
   // ---- AT-20 reject / defer through the UI (fixture A leftovers)
   await setActor(page, 'U-COORD');
@@ -565,7 +593,7 @@ async function mobile(browser) {
   await setActor(page, 'U-PM');
   await settle(page, async () => page.tap(t('tab-queue')));
   overflow.queue = await noOverflow(page);
-  check('AT-25', 'มือถือ: ช่องเลือกผู้รับผิดชอบ วันส่ง และปุ่มยืนยัน/ปฏิเสธ อยู่ในจอ ไม่ถูกซ่อน', (await fits('owner-B05')) && (await fits('due-B05')) && (await fits('save-assign-B05')) && (await fits('apply-B05')) && (await fits('apply-B03')));
+  check('AT-25', 'มือถือ: ช่องเลือกผู้รับผิดชอบงาน วันส่ง และปุ่มยืนยัน/ปฏิเสธ อยู่ในจอ ไม่ถูกซ่อน', (await fits('owner-B05')) && (await fits('due-B05')) && (await fits('save-assign-B05')) && (await fits('apply-B05')) && (await fits('apply-B03')));
   await page.locator(t('owner-B05')).scrollIntoViewIfNeeded();
   await page.selectOption(t('owner-B05'), 'U-ART2');
   await tap('save-assign-B05');

@@ -7,25 +7,28 @@ const KIND = {
   record_idea: 'ไอเดีย', ask_clarification: 'ต้องถามเพิ่ม', no_action: 'ไม่ต้องทำอะไร',
 };
 const STATE = {
-  pending_review: ['รอผู้มีอำนาจตรวจ', 'warn'], pending_routing: ['รอระบุขอบเขต/ผู้รับเรื่อง', 'bad'], pending_clarification: ['รอถามเพิ่ม', 'bad'],
+  pending_review: ['รอผู้มีอำนาจตรวจ', 'warn'], pending_routing: ['รอระบุขอบเขต/ผู้จ่ายงาน', 'bad'], pending_clarification: ['รอถามเพิ่ม', 'bad'],
   approved_and_applied: ['บันทึกแล้ว', 'ok'], rejected: ['ปฏิเสธ', 'bad'], deferred: ['พักไว้', 'hold'],
 };
-const WSTATUS = { todo: 'ยังไม่เริ่ม', in_progress: 'กำลังทำ', blocked: 'ติดขัด', done: 'เสร็จ' };
-const WCLS = { todo: 'hold', in_progress: 'prog', blocked: 'bad', done: 'ok' };
+const WSTATUS = { todo: 'ยังไม่เริ่ม', in_progress: 'กำลังทำ', blocked: 'ติดขัด', rework: 'ส่งกลับแก้ไข', review: 'รอตรวจรับ', done: 'เสร็จ' };
+// The owner picks from these; "review" and "rework" are set by the hand-in and send-back steps.
+const MOVABLE = ['todo', 'in_progress', 'blocked', 'done'];
+const moveOpts = (w) => Object.entries(WSTATUS).filter(([v]) => MOVABLE.includes(v) || v === w.status).map(([v, l]) => opt(v, v === 'done' && w.status !== 'done' ? 'เสร็จ (ส่งตรวจรับ)' : l, v === w.status));
+const WCLS = { todo: 'hold', in_progress: 'prog', blocked: 'bad', rework: 'warn', review: 'mock', done: 'ok' };
 const WTYPE = { project_task: 'งานโปรเจกต์', ad_hoc: 'งานทั่วไป', routine_occurrence: 'รอบงาน routine' };
-const SOURCE = { transcript: 'จาก transcript', user: 'ผู้ตรวจกำหนดเอง', user_no_deadline: 'ผู้ตรวจยืนยันว่าไม่มีกำหนด', meeting_context: 'จากบริบทการประชุม', exact_id: 'ตรงรหัสในข้อความ' };
+const SOURCE = { transcript: 'จาก transcript', user: 'ผู้จ่ายงานกำหนดเอง', user_no_deadline: 'ผู้จ่ายงานยืนยันว่าไม่มีกำหนด', meeting_context: 'จากบริบทการประชุม', exact_id: 'ตรงรหัสในข้อความ' };
 const RESULT_TYPE = { work_item: 'งาน', change_request: 'คำขอเปลี่ยนแปลง', decision: 'ข้อตกลง', idea: 'ไอเดีย', none: 'ไม่มีรายการใหม่' };
 const ACTION = { work_edit: 'แก้รายละเอียดงาน', apply: 'ยืนยันและบันทึก', work_status: 'เปลี่ยนสถานะงาน', comment: 'เขียนความเห็น', edit: 'แก้ไขข้อเสนอ', redirect: 'ส่งต่อ', decide: 'ตัดสินข้อเสนอ', ack: 'ยืนยันว่าตรวจทานแล้ว', refresh: 'โหลดข้อมูลงานล่าสุด', manual_draft: 'สร้างข้อเสนอด้วยมือ', import: 'นำเข้าประชุม', extractor_error: 'AI ทำงานไม่สำเร็จ', reset: 'ล้างข้อมูลเดโม' };
 const RESULT = { ok: 'สำเร็จ', forbidden: 'ไม่มีสิทธิ์', conflict: 'ข้อมูลเปลี่ยนไปแล้ว', error: 'ผิดพลาด', replayed: 'บันทึกไปแล้ว' };
 const ENTITY = { work_item: 'งาน', change_request: 'คำขอเปลี่ยนแปลง', decision: 'ข้อตกลง', idea: 'ไอเดีย', proposal: 'ข้อเสนอ', meeting: 'การประชุม' };
-const FIELD = { owner: 'ผู้รับผิดชอบ', due: 'วันส่ง', scope: 'ขอบเขต', period: 'รอบ', proposedTarget: 'เป้าที่เสนอ', proposedChange: 'สิ่งที่เสนอเปลี่ยน', value: 'ค่า', unit: 'หน่วย', version: 'เวอร์ชัน', activeVersion: 'เวอร์ชันที่ใช้อยู่', active_version: 'เวอร์ชันที่ใช้อยู่', baseVersion: 'เวอร์ชันอ้างอิง', state: 'สถานะข้อเสนอ', reviewer: 'ผู้รับเรื่อง', role: 'บทบาทผู้ตรวจ', proposed: 'สิ่งที่เสนอ', type: 'ชนิดงาน', no_deadline: 'ไม่มีกำหนดส่ง', noDeadline: 'ไม่มีกำหนดส่ง', project_id: 'โปรเจกต์', projectId: 'โปรเจกต์', org_unit_id: 'หน่วยงาน', orgUnitId: 'หน่วยงาน', scopeId: 'ขอบเขต', scopeType: 'ชนิดขอบเขต', target: 'เป้า', status: 'สถานะ', due_date: 'วันส่ง', dueDate: 'วันส่ง', owner_id: 'ผู้รับผิดชอบ', ownerId: 'ผู้รับผิดชอบ', title: 'ชื่อ', text: 'ข้อความ', reviewer_id: 'ผู้รับเรื่อง', kind: 'ประเภท' };
+const FIELD = { owner: 'ผู้รับผิดชอบงาน', due: 'วันส่ง', scope: 'ขอบเขต', period: 'รอบ', proposedTarget: 'เป้าที่เสนอ', proposedChange: 'สิ่งที่เสนอเปลี่ยน', value: 'ค่า', unit: 'หน่วย', version: 'เวอร์ชัน', activeVersion: 'เวอร์ชันที่ใช้อยู่', active_version: 'เวอร์ชันที่ใช้อยู่', baseVersion: 'เวอร์ชันอ้างอิง', state: 'สถานะข้อเสนอ', reviewer: 'ผู้จ่ายงาน', role: 'บทบาทผู้ตรวจ', proposed: 'สิ่งที่เสนอ', type: 'ชนิดงาน', no_deadline: 'ไม่มีกำหนดส่ง', noDeadline: 'ไม่มีกำหนดส่ง', project_id: 'โปรเจกต์', projectId: 'โปรเจกต์', org_unit_id: 'หน่วยงาน', orgUnitId: 'หน่วยงาน', scopeId: 'ขอบเขต', scopeType: 'ชนิดขอบเขต', target: 'เป้า', status: 'สถานะ', due_date: 'วันส่ง', dueDate: 'วันส่ง', owner_id: 'ผู้รับผิดชอบงาน', ownerId: 'ผู้รับผิดชอบงาน', title: 'ชื่อ', text: 'ข้อความ', reviewer_id: 'ผู้จ่ายงาน', kind: 'ประเภท' };
 // Role names and a few system words come from the server in English; the screen shows them in Thai.
 const TERMS = [['Project Approval Authority', 'ผู้อนุมัติโปรเจกต์'], ['KPI Approval Authority', 'ผู้อนุมัติ KPI'], ['Decision Owner', 'ผู้ตัดสินใจ'], ['Project Owner', 'เจ้าของโปรเจกต์'],
   ['Department Manager', 'ผู้จัดการหน่วยงาน'], ['Process Owner', 'เจ้าของกระบวนการ'], ['Meeting Owner', 'เจ้าของการประชุม'], ['เป็นผู้ assign', 'เป็นผู้มอบหมาย'], ['transcript', 'บันทึกประชุม'], ['comment #', 'ความเห็นที่ '], ['receipt ', 'ใบรับ ']];
 const th = (text) => TERMS.reduce((t, [a, b]) => t.split(a).join(b), String(text ?? ''));
 const today = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 const CR_STATUS = { approved_not_implemented: 'อนุมัติคำขอแล้ว · ยังไม่มีผลใช้จริง' };
-const TABS = [['home', 'ของฉัน'], ['import', 'นำเข้าประชุม'], ['inbox', 'ข้อเสนอจากประชุม'], ['queue', 'รอฉันตรวจ'], ['work', 'งาน'], ['context', 'เป้าหมาย & KPI'], ['followup', 'ติดตาม'], ['audit', 'ประวัติ']];
+const TABS = [['home', 'งานของฉัน'], ['import', 'นำเข้าประชุม'], ['inbox', 'ข้อเสนอจากประชุม'], ['queue', 'รอฉันตรวจ'], ['work', 'งาน'], ['context', 'เป้าหมาย & KPI'], ['followup', 'ติดตาม'], ['audit', 'ประวัติ']];
 
 const main = document.getElementById('main');
 const S = { ref: null, actor: null, inboxFilter: 'all', keys: new Map(), workMode: 'list', calMonth: null };
@@ -152,12 +155,12 @@ function proposalCard(p) {
   if (p.target) add('งานเดิมที่จะแก้', h('a', { class: 'link', href: p.target.type ? `#work/${p.target.id}` : '#context' }, p.target.id), ` ${p.target.title}`, p.target.version ? h('span', { class: 'mute small' }, ` · เวอร์ชัน ${p.target.version}${p.target.ownerName ? ` · เจ้าของ ${p.target.ownerName} (ไม่เปลี่ยน)` : ''}`) : null);
   else if (p.notes.target) add('งานเดิมที่จะแก้', h('span', { class: 'block' }, p.notes.target));
   if (p.kind === 'create_task') {
-    add('ผู้รับผิดชอบ', p.ownerId ? [p.ownerName, idTag(p.ownerId)] : h('span', { class: 'block' }, p.ownerHint ? `“${p.ownerHint}” ยังระบุตัวบุคคลไม่ได้${p.notes.owner ? `: ${p.notes.owner}` : ''}` : 'ยังไม่ระบุ'),
+    add('ผู้รับผิดชอบงาน (Executor)', p.ownerId ? [p.ownerName, idTag(p.ownerId)] : h('span', { class: 'block' }, p.ownerHint ? `“${p.ownerHint}” ยังระบุตัวบุคคลไม่ได้${p.notes.owner ? `: ${p.notes.owner}` : ''}` : 'ยังไม่ระบุ'),
       p.ownerId && p.fieldSources.owner ? h('span', { class: 'mute small' }, ` · ${th(SOURCE[p.fieldSources.owner])}`) : null);
     add('วันส่ง', p.noDeadline ? 'ไม่มีกำหนดส่ง' : p.dueDate ? fmtDate(p.dueDate) : h('span', { class: 'block' }, p.notes.due || 'ยังไม่ระบุ'),
       p.fieldSources.due ? h('span', { class: 'mute small' }, ` · ${th(SOURCE[p.fieldSources.due])}${p.dueText && p.fieldSources.due === 'transcript' ? ` “${p.dueText}”` : ''}`) : null);
   }
-  add('ผู้ตรวจ', p.reviewerName ? `${p.reviewerName} · ${th(p.reviewRoleLabel)}` : 'ยังไม่มี');
+  add('ผู้จ่ายงาน (Delegator)', p.reviewerName ? `${p.reviewerName} · ${th(p.reviewRoleLabel)}` : 'ยังไม่มี');
 
   if (p.scopeId) addMore('ขอบเขต', `${p.scopeType === 'project' ? 'โปรเจกต์' : p.scopeType === 'org' ? 'หน่วยงาน (งานทั่วไป)' : p.scopeType} ${p.scopeId}`, p.fieldSources.scope ? h('span', { class: 'mute small' }, ` · ${th(SOURCE[p.fieldSources.scope] || '')}`) : null);
   else if (p.notes.context) addMore('ขอบเขต', h('span', { class: 'block' }, p.notes.context));
@@ -212,14 +215,14 @@ function actionsFor(p, perm, k) {
       const scopeSel = h('select', { tid: `scope-${k}` }, opt('', '(คงขอบเขตเดิม)'),
         S.ref.projects.map((x) => opt(`P:${x.id}`, `โปรเจกต์ ${x.id} ${x.title}`)), S.ref.orgs.map((x) => opt(`O:${x.id}`, `งานทั่วไปของ ${x.name}`)));
       put(box, h('div', { class: 'grid' },
-        h('label', { class: 'field' }, 'ผู้ประสาน: ระบุประเภท', kindSel), h('label', { class: 'field' }, 'ผู้ประสาน: ระบุขอบเขต', scopeSel),
+        h('label', { class: 'field' }, 'ผู้นัดประชุม: ระบุประเภท', kindSel), h('label', { class: 'field' }, 'ผู้นัดประชุม: ระบุขอบเขต', scopeSel),
         h('button', { class: 'ghost', tid: `save-meta-${k}`, onclick: () => {
           const edits = {};
           if (kindSel.value) edits.kind = kindSel.value;
           if (scopeSel.value.startsWith('P:')) edits.projectId = scopeSel.value.slice(2);
           if (scopeSel.value.startsWith('O:')) edits.orgUnitId = scopeSel.value.slice(2);
           if (!Object.keys(edits).length) return flash('ยังไม่ได้เลือกประเภทหรือขอบเขต', true);
-          return post('edit', { edits }, 'บันทึกแล้ว ระบบคำนวณผู้รับเรื่องใหม่ตามกฎ');
+          return post('edit', { edits }, 'บันทึกแล้ว ระบบคำนวณผู้จ่ายงานใหม่ตามกฎ');
         } }, 'บันทึกประเภท/ขอบเขต')));
     }
     if (isUpdate && !p.target) {
@@ -243,11 +246,11 @@ function actionsFor(p, perm, k) {
         const keep = ownerSel.value || p.ownerId || '';
         const hit = sorted.filter((x) => !q || x.id === keep || personLabel(x).toLowerCase().includes(q));
         ownerSel.replaceChildren();
-        put(ownerSel, opt('', hit.length ? `(เลือกผู้รับผิดชอบ · ${hit.length} คน)` : '(ไม่พบชื่อที่ค้นหา)'), hit.map((x) => opt(x.id, personLabel(x), x.id === keep)));
+        put(ownerSel, opt('', hit.length ? `(เลือกผู้รับผิดชอบงาน · ${hit.length} คน)` : '(ไม่พบชื่อที่ค้นหา)'), hit.map((x) => opt(x.id, personLabel(x), x.id === keep)));
       };
       fill('');
       const ownerQ = h('input', { type: 'search', tid: `owner-q-${k}`, placeholder: 'พิมพ์ค้นหาชื่อหรือทีม', oninput: (e) => fill(e.target.value.trim().toLowerCase()) });
-      fields.push(h('label', { class: 'field' }, 'ผู้รับผิดชอบ', ownerQ, ownerSel));
+      fields.push(h('label', { class: 'field' }, 'ผู้รับผิดชอบงาน', ownerQ, ownerSel));
     }
     const dueIn = h('input', { type: 'date', tid: `due-${k}`, value: (isUpdate ? p.patch.dueDate : p.dueDate) || '' });
     fields.push(h('label', { class: 'field' }, isUpdate ? 'วันส่งใหม่' : 'วันส่ง', dueIn));
@@ -257,11 +260,11 @@ function actionsFor(p, perm, k) {
       const cur = (isUpdate ? p.patch.dueDate : p.dueDate) || '';
       if (dueIn.value && dueIn.value !== cur) edits.dueDate = dueIn.value;
       if (!Object.keys(edits).length) return flash('ยังไม่มีค่าที่เปลี่ยน', true);
-      return post('edit', { edits }, 'บันทึกการมอบหมายแล้ว (เก็บเป็นข้อมูลที่ผู้ตรวจกำหนดเอง)');
-    } }, 'บันทึกผู้รับผิดชอบ/วันส่ง');
+      return post('edit', { edits }, 'บันทึกการมอบหมายแล้ว (เก็บเป็นข้อมูลที่ผู้จ่ายงานกำหนดเอง)');
+    } }, 'บันทึกผู้รับผิดชอบงาน/วันส่ง');
     const complete = (p.kind !== 'create_task' || p.ownerId) && ((isUpdate ? p.patch.dueDate : p.dueDate) || p.noDeadline);
     const form = h('div', { class: 'grid' }, fields, save);
-    put(box, complete ? h('details', { tid: `assign-${k}` }, h('summary', null, 'แก้ผู้รับผิดชอบหรือวันส่งก่อนยืนยัน'), form) : form);
+    put(box, complete ? h('details', { tid: `assign-${k}` }, h('summary', null, 'แก้ผู้รับผิดชอบงานหรือวันส่งก่อนยืนยัน'), form) : form);
     if (p.kind === 'create_task' && !p.dueDate && !p.noDeadline) {
       put(box, h('button', { class: 'ghost', tid: `nodeadline-${k}`, onclick: () => post('edit', { edits: { noDeadline: true } }, 'บันทึกว่างานนี้ไม่มีกำหนดส่ง') }, 'ยืนยันว่างานนี้ไม่มีกำหนดส่ง'));
     }
@@ -281,9 +284,9 @@ function actionsFor(p, perm, k) {
     const ok = new Set(p.redirectTargets || []);
     const q = h('input', { type: 'text', tid: `reroute-q-${k}`, placeholder: 'พิมพ์ชื่อ รหัส หรือหน่วยงานเพื่อค้นหา' });
     const sel = h('select', { tid: `reroute-to-${k}` });
-    const why = h('input', { type: 'text', tid: `reroute-why-${k}`, value: 'แก้ผู้รับเรื่องหลังนำเข้าประชุม' });
+    const why = h('input', { type: 'text', tid: `reroute-why-${k}`, value: 'แก้ผู้จ่ายงานหลังนำเข้าประชุม' });
     const warn = h('div', { class: 'block', tid: `reroute-block-${k}` });
-    const btn = h('button', { class: 'ghost', tid: `reroute-${k}`, disabled: '', onclick: () => post('redirect', { toPersonId: sel.value, reason: why.value }, 'เปลี่ยนผู้รับเรื่องแล้ว ผู้รับเรื่องใหม่ต้องตรวจอีกครั้ง') }, 'ยืนยันเปลี่ยนผู้รับเรื่อง');
+    const btn = h('button', { class: 'ghost', tid: `reroute-${k}`, disabled: '', onclick: () => post('redirect', { toPersonId: sel.value, reason: why.value }, 'เปลี่ยนผู้จ่ายงานแล้ว ผู้จ่ายงานใหม่ต้องตรวจอีกครั้ง') }, 'ยืนยันเปลี่ยนผู้จ่ายงาน');
     const check = () => {
       const bad = sel.value && !ok.has(sel.value);
       const noWhy = why.value.trim().length < 3;
@@ -294,15 +297,15 @@ function actionsFor(p, perm, k) {
       const cur = sel.value;
       const t = q.value.trim().toLowerCase();
       const list = S.ref.people.filter((x) => x.id !== p.reviewerId && (x.id === cur || !t || personLabel(x).toLowerCase().includes(t)));
-      sel.replaceChildren(opt('', '(เลือกผู้รับเรื่องใหม่)'),
+      sel.replaceChildren(opt('', '(เลือกผู้จ่ายงานใหม่)'),
         ...list.filter((x) => ok.has(x.id)).map((x) => opt(x.id, `${personLabel(x)} · รับเรื่องนี้ได้`, x.id === cur)),
         ...list.filter((x) => !ok.has(x.id)).map((x) => opt(x.id, `${personLabel(x)} · ไม่มีอำนาจรับเรื่องนี้`, x.id === cur)));
       check();
     };
     q.addEventListener('input', fill); sel.addEventListener('change', check); why.addEventListener('input', check);
     fill();
-    put(box, h('details', { tid: `reroute-box-${k}` }, h('summary', null, `เปลี่ยนผู้รับเรื่อง (ตอนนี้: ${p.reviewerName || 'ยังไม่มี'})`),
-      h('div', { class: 'grid' }, h('label', { class: 'field' }, 'ค้นหา', q), h('label', { class: 'field' }, 'ผู้รับเรื่องใหม่', sel), h('label', { class: 'field' }, 'เหตุผล', why)),
+    put(box, h('details', { tid: `reroute-box-${k}` }, h('summary', null, `เปลี่ยนผู้จ่ายงาน (ตอนนี้: ${p.reviewerName || 'ยังไม่มี'})`),
+      h('div', { class: 'grid' }, h('label', { class: 'field' }, 'ค้นหา', q), h('label', { class: 'field' }, 'ผู้จ่ายงานใหม่', sel), h('label', { class: 'field' }, 'เหตุผล', why)),
       h('div', { class: 'row btns' }, btn), warn));
   }
 
@@ -312,7 +315,7 @@ function actionsFor(p, perm, k) {
     put(box, h('details', { tid: `more-${k}` }, h('summary', null, 'ปฏิเสธ / พักไว้ / ส่งต่อ'),
       h('div', { class: 'grid' }, h('label', { class: 'field' }, 'เหตุผล', note), perm.canRedirect ? h('label', { class: 'field' }, 'ส่งต่อให้', toSel) : null),
       h('div', { class: 'row btns' },
-        perm.canRedirect ? h('button', { class: 'ghost', tid: `redirect-${k}`, onclick: () => post('redirect', { toPersonId: toSel.value, reason: note.value }, 'ส่งต่อแล้ว ผู้รับเรื่องใหม่ต้องตรวจอีกครั้ง') }, 'ส่งต่อ') : null,
+        perm.canRedirect ? h('button', { class: 'ghost', tid: `redirect-${k}`, onclick: () => post('redirect', { toPersonId: toSel.value, reason: note.value }, 'ส่งต่อแล้ว ผู้จ่ายงานใหม่ต้องตรวจอีกครั้ง') }, 'ส่งต่อ') : null,
         perm.canDecide ? h('button', { class: 'ghost', tid: `defer-${k}`, onclick: () => post('decide', { action: 'defer', note: note.value }, 'พักรายการไว้ ไม่มีงานถูกสร้าง') }, 'พักไว้') : null,
         perm.canDecide ? h('button', { class: 'danger', tid: `reject-${k}`, onclick: () => post('decide', { action: 'reject', note: note.value }, 'ปฏิเสธรายการแล้ว ไม่มีงานถูกสร้าง') }, 'ปฏิเสธ') : null)));
   }
@@ -357,10 +360,10 @@ async function viewImport() {
     autofill({ fileName: picked.name, fileModified: picked.lastModified });
   } });
   const owner = people('paste-owner', 'เจ้าของการประชุม');
-  const coord = people('paste-coordinator', 'ผู้ประสานประชุม (MAC)');
+  const coord = people('paste-coordinator', 'ผู้นัดประชุม (Facilitator)');
   // Fills only fields the user has left empty, marks them, and says where each guess came from.
   const autoNote = h('div', { class: 'mute small', tid: 'paste-autofill-note' });
-  const FIELD_NAME = { title: 'ชื่อการประชุม', date: 'วันประชุม', time: 'เวลา', projectId: 'โปรเจกต์', orgUnitId: 'หน่วยงาน', seriesId: 'ชุดการประชุม', ownerId: 'เจ้าของการประชุม', coordinatorId: 'ผู้ประสานประชุม' };
+  const FIELD_NAME = { title: 'ชื่อการประชุม', date: 'วันประชุม', time: 'เวลา', projectId: 'โปรเจกต์', orgUnitId: 'หน่วยงาน', seriesId: 'ชุดการประชุม', ownerId: 'เจ้าของการประชุม', coordinatorId: 'ผู้นัดประชุม' };
   function autofill(fileInfo = {}) {
     if (!f.text.value.trim()) return flash('ยังไม่มีข้อความบันทึกประชุมให้อ่าน', true);
     const inputs = { title: f.title, date: f.date, time: f.time, projectId: f.project, orgUnitId: f.org, seriesId: f.series, ownerId: owner.querySelector('select'), coordinatorId: coord.querySelector('select') };
@@ -381,7 +384,7 @@ async function viewImport() {
     el.addEventListener('input', () => { el.classList.remove('autofilled'); el.dataset.touched = '1'; });
   }
   mount(
-    h('section', { class: 'card', tid: 'extractor-card' }, h('h2', null, 'ตัวสกัดข้อเสนอจากบันทึกประชุม'),
+    h('details', { class: 'card fold', tid: 'extractor-card' }, h('summary', null, 'ตั้งค่าตัวสกัดข้อเสนอ (ปกติไม่ต้องแก้)'),
       h('label', { class: 'field' }, 'ใช้ตัวสกัด', mode),
       h('p', { class: 'mute', tid: 'extractor-status' }, ai
         ? `AI จริง: เปิด — ${status.liveProvider.verifierModel ? 'AI ตัวแรกอ่านบันทึกประชุมแล้วร่างข้อเสนอพร้อมอ้างบรรทัดหลักฐาน AI ตัวที่สอง (คนละโมเดล) อ่านทวนร่างเทียบกับบันทึกและทักท้วง แล้วตัวแรกแก้ตามหนึ่งรอบ' : 'AI อ่านบันทึกประชุมแล้วร่างข้อเสนอพร้อมอ้างบรรทัดหลักฐาน'} ส่วนการจับคู่งานเดิม การส่งต่อผู้มีอำนาจ และการบันทึก เป็นโค้ดตายตัว และทุกรายการต้องมีคนอนุมัติ · SharePoint: ปิด · ${status.network}`
@@ -392,7 +395,7 @@ async function viewImport() {
         h('details', null, h('summary', null, 'ดูบันทึกประชุมตัวอย่าง'), x.text.split('\n').map((l) => h('div', { class: 'seg' }, l))),
         h('button', { tid: `load-fixture-${x.id}`, onclick: () => doImport({ sourceType: 'fixture', fixtureId: x.id }) }, `นำเข้า${x.label}`)))),
     h('section', { class: 'card' }, h('h2', null, '2) หรือวาง/อัปโหลดบันทึกประชุมเอง'),
-      h('p', { class: 'mute' }, 'ถ้าไม่ใช้ AI ข้อความที่ไม่ตรงกับตัวอย่างจะไม่มีผลสกัดอัตโนมัติ ผู้ประสานสร้างข้อเสนอด้วยมือได้ในหน้า Inbox'),
+      h('p', { class: 'mute' }, 'ถ้าไม่ใช้ AI ข้อความที่ไม่ตรงกับตัวอย่างจะไม่มีผลสกัดอัตโนมัติ ผู้นัดประชุมสร้างข้อเสนอด้วยมือได้ในหน้า Inbox'),
       h('div', { class: 'grid' }, h('label', { class: 'field' }, 'ชื่อการประชุม *', f.title), h('label', { class: 'field' }, 'วันประชุม *', f.date), h('label', { class: 'field' }, 'เวลา (Asia/Bangkok) *', f.time),
         h('label', { class: 'field' }, 'โปรเจกต์ (บริบท)', f.project), h('label', { class: 'field' }, 'หน่วยงาน (บริบท)', f.org), h('label', { class: 'field' }, 'ชุดการประชุม', f.series),
         owner, coord, h('label', { class: 'field' }, 'รหัสแหล่งที่มา', f.sourceKey)),
@@ -438,7 +441,7 @@ async function viewInbox(arg) {
   mount(
     h('section', { class: 'card', tid: 'meeting-header' },
       h('label', { class: 'field' }, 'การประชุม', h('select', { tid: 'meeting-select', onchange: (e) => go(`inbox/${e.target.value}`) }, meetings.map((x) => opt(x.id, `${x.id} ${x.title}`, x.id === id)))),
-      h('div', { class: 'mute' }, `${fmtTime(m.occurredAt)} · เจ้าของ ${m.ownerName ?? '-'} · ผู้ประสาน ${m.coordinatorName ?? '-'}${m.projectId ? ` · โปรเจกต์ ${m.projectId}` : ''}`),
+      h('div', { class: 'mute' }, `${fmtTime(m.occurredAt)} · เจ้าของ ${m.ownerName ?? '-'} · ผู้นัดประชุม ${m.coordinatorName ?? '-'}${m.projectId ? ` · โปรเจกต์ ${m.projectId}` : ''}`),
       last.importState !== 'imported' ? h('div', { class: 'row' }, chip(last.importState === 'revised_needs_review' ? 'ฉบับแก้ไข ต้องตรวจทานใหม่' : last.importState, 'bad')) : null,
       h('div', { class: 'row', tid: 'kind-counts' }, Object.entries(byKind).map(([kd, n]) => chip(`${KIND[kd]} ${n}`, 'kind'))),
       h('div', { class: 'row', tid: 'state-counts' }, Object.entries(m.counts).map(([st, n]) => chip(`${STATE[st]?.[0] || st} ${n}`, STATE[st]?.[1]))),
@@ -449,9 +452,9 @@ async function viewInbox(arg) {
           h('dt', null, 'รหัสแหล่งที่มา'), h('dd', null, `${m.sourceKey} (${m.sourceKeyKind})`), h('dt', null, 'ลายนิ้วมือเนื้อหา'), h('dd', null, `${last.contentHash.slice(0, 16)}… · ${last.normalizeMethod}`)),
         h('p', { class: 'mute', tid: 'extractor-note' }, last.extractorNote || ''))),
     h('div', { class: 'row filters', tid: 'inbox-filters' }, Object.entries(FILTERS).map(([key, [label]]) => h('button', { class: S.inboxFilter === key ? '' : 'ghost', tid: `filter-${key}`, onclick: () => { S.inboxFilter = key; render(); } }, `${label} (${m.proposals.filter(FILTERS[key][1]).length})`))),
-    h('p', { class: 'mute' }, 'ทุกข้อเสนอแสดงที่นี่เพื่อให้ผู้ประสานตรวจความครบถ้วน แต่ยืนยันได้เฉพาะผู้รับเรื่องที่มีอำนาจในขอบเขตนั้น'),
+    h('p', { class: 'mute' }, 'ทุกข้อเสนอแสดงที่นี่เพื่อให้ผู้นัดประชุมตรวจความครบถ้วน แต่ยืนยันได้เฉพาะผู้จ่ายงานที่มีอำนาจในขอบเขตนั้น'),
     shown.length ? shown.map(proposalCard) : h('section', { class: 'card', tid: 'no-proposals' }, h('p', null, m.proposals.length ? 'ไม่มีรายการในตัวกรองนี้' : 'ยังไม่มีข้อเสนอสำหรับการประชุมนี้')),
-    coordHere ? h('section', { class: 'card', tid: 'manual-form' }, h('h2', null, 'สร้างข้อเสนอด้วยมือ (ผู้ประสาน/เจ้าของการประชุม)'),
+    coordHere ? h('section', { class: 'card', tid: 'manual-form' }, h('h2', null, 'สร้างข้อเสนอด้วยมือ (ผู้นัดประชุม/เจ้าของการประชุม)'),
       h('p', { class: 'mute' }, 'ต้องเลือกบรรทัดในบันทึกประชุมเป็นหลักฐาน ส่วนที่กรอกเองจะถูกเก็บเป็น "ข้อมูลที่คนกำหนดเอง" และยังต้องให้ผู้มีอำนาจยืนยัน'),
       h('div', { class: 'grid' }, h('label', { class: 'field' }, 'ประเภท', md.kind), h('label', { class: 'field' }, 'หัวข้อ', md.title), h('label', { class: 'field' }, 'ขอบเขต', md.scope), h('label', { class: 'field' }, 'งานเดิม', md.target), h('label', { class: 'field' }, 'วันส่งใหม่ (แก้งานเดิม)', md.due)),
       h('h4', null, 'หลักฐาน'), segChecks,
@@ -519,14 +522,19 @@ function dueChip(w) {
   if (w.dueDate === t) return chip('ส่งวันนี้', 'warn');
   return null;
 }
-function workRow(w) {
+// Title first, status chips on the line below. `mine` drops the owner, which the page already implies.
+function workRow(w, { mine = false } = {}) {
+  const where = w.projectId ? `โปรเจกต์ ${w.projectId}` : w.routineTemplateId ? `งานประจำ ${w.routineTemplateId} รอบ ${w.periodKey}` : `งานทั่วไป ${w.orgName}`;
+  const due = w.noDeadline ? 'ไม่มีกำหนดส่ง' : `ส่ง ${fmtDate(w.dueDate)}`;
   return h('div', { class: 'item', tid: `work-${w.id}`, 'data-status': w.status, 'data-due': w.dueDate || '', 'data-owner': w.ownerId, 'data-version': w.version },
-    h('div', { class: 'row' }, h('a', { class: 'link', href: `#work/${w.id}` }, w.id), chip(WTYPE[w.type]), chip(WSTATUS[w.status], WCLS[w.status]), dueChip(w), h('b', null, w.title)),
-    h('div', { class: 'mute small who' }, avatar(w.ownerId, w.ownerName), `${w.ownerName} (${w.ownerId}) · ${w.noDeadline ? 'ไม่มีกำหนดส่ง' : `ส่ง ${fmtDate(w.dueDate)}`} · ${w.projectId ? `โปรเจกต์ ${w.projectId}` : w.routineTemplateId ? `งานประจำ ${w.routineTemplateId} รอบ ${w.periodKey}` : `งานทั่วไป ${w.orgName}`} · เวอร์ชัน ${w.version}`),
-    w.kpis.length ? h('div', { class: 'row' }, w.kpis.map((k) => chip(`KPI ${k.id} ${k.name} · ${k.link === 'direct' ? 'ลิงก์ตรง' : `สืบทอดจาก${k.via}`}`, k.link === 'direct' ? 'kind' : ''))) : h('div', { class: 'mute small' }, 'ยังไม่มีลิงก์ KPI'));
+    h('div', { class: 'wtitle' }, h('a', { class: 'link', href: `#work/${w.id}` }, h('b', null, w.title))),
+    h('div', { class: 'row' }, chip(w.id), chip(WTYPE[w.type]), chip(WSTATUS[w.status], WCLS[w.status]), dueChip(w)),
+    mine ? h('div', { class: 'mute small' }, `${due} · ${where}${w.delegatorName ? ` · ผู้จ่ายงาน ${w.delegatorName}` : ''}`)
+      : h('div', { class: 'mute small who' }, avatar(w.ownerId, w.ownerName), `${w.ownerName} (${w.ownerId}) · ${due} · ${where}${w.delegatorName ? ` · ผู้จ่ายงาน ${w.delegatorName}` : ''} · เวอร์ชัน ${w.version}`),
+    w.kpis.length ? h('div', { class: 'row' }, w.kpis.map((k) => chip(`KPI ${k.id} ${k.name} · ${k.link === 'direct' ? 'ลิงก์ตรง' : `สืบทอดจาก${k.via}`}`, k.link === 'direct' ? 'kind' : ''))) : mine ? null : h('div', { class: 'mute small' }, 'ยังไม่มีลิงก์ KPI'));
 }
 
-const moveWork = (w, status) => act(() => api(`work/${encodeURIComponent(w.id)}/status`, { status, version: w.version }), `ย้ายงาน ${w.id} ไป “${WSTATUS[status]}” แล้ว`);
+const moveWork = (w, status) => act(() => api(`work/${encodeURIComponent(w.id)}/status`, { status, version: w.version }), (r) => (r.status === 'review' ? `ส่งงาน ${w.id} ให้ ${r.delegatorName || 'ผู้จ่ายงาน'} ตรวจรับแล้ว` : `ย้ายงาน ${w.id} ไป “${WSTATUS[r.status] || WSTATUS[status]}” แล้ว`));
 
 function workBoard(items) {
   return h('div', { class: 'board', tid: 'work-board' }, Object.entries(WSTATUS).map(([status, label]) => {
@@ -539,7 +547,7 @@ function workBoard(items) {
         dueChip(w),
         h('div', { class: 'row bmeta' }, avatar(w.ownerId, w.ownerName), h('span', { class: 'mute small grow' }, `${w.ownerName} · ${w.noDeadline ? 'ไม่มีกำหนด' : shortDate(w.dueDate)}`),
           h('label', { class: 'movebtn', title: 'ย้ายไปสถานะอื่น' }, h('span', { 'aria-hidden': 'true' }, '⋯'),
-            h('select', { tid: `move-${w.id}`, 'aria-label': `ย้ายงาน ${w.id} ไปสถานะ`, onchange: (e) => moveWork(w, e.target.value) }, Object.entries(WSTATUS).map(([v, l]) => opt(v, l, v === w.status))))))),
+            h('select', { tid: `move-${w.id}`, 'aria-label': `ย้ายงาน ${w.id} ไปสถานะ`, onchange: (e) => moveWork(w, e.target.value) }, moveOpts(w)))))),
       list.length ? null : h('p', { class: 'mute small' }, 'ไม่มีงาน'));
     col.addEventListener('dragover', (e) => { e.preventDefault(); col.classList.add('over'); });
     col.addEventListener('dragleave', () => col.classList.remove('over'));
@@ -575,7 +583,7 @@ function workCalendar(items) {
       h('button', { class: 'ghost', tid: 'cal-next', onclick: () => shift(1) }, 'เดือนถัดไป →')),
     h('div', { class: 'cal' }, ['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา'].map((d) => h('div', { class: 'dow' }, d)), cells),
     h('p', { class: 'mute small' }, `งานที่ครบกำหนดในเดือนนี้ ${items.filter((w) => w.dueDate?.startsWith(month)).length} งาน`),
-    none.length ? h('div', null, h('h4', null, `ไม่มีกำหนดส่ง (${none.length})`), none.map(workRow)) : null);
+    none.length ? h('div', null, h('h4', null, `ไม่มีกำหนดส่ง (${none.length})`), none.map((w) => workRow(w))) : null);
 }
 
 async function viewWork(arg) {
@@ -602,12 +610,14 @@ async function viewWork(arg) {
         h('div', { class: 'grid' }, sel('ownerId', 'work-owner', 'ของใคร', S.ref.people.map((p) => [p.id, personLabel(p)])), sel('projectId', 'work-project', 'โปรเจกต์', S.ref.projects.map((p) => [p.id, `${p.id} ${p.title}`])),
           sel('orgUnitId', 'work-org', 'หน่วยงาน', S.ref.orgs.map((o) => [o.id, o.name])), sel('routineId', 'work-routine', 'งานประจำ', S.ref.routines.map((r) => [r.id, `${r.id} ${r.title}`])),
           sel('kpiId', 'work-kpi', 'KPI', ctx.kpis.map((k) => [k.id, `${k.id} ${k.name}`])))),
-      S.workMode === 'board' ? workBoard(items) : S.workMode === 'calendar' ? workCalendar(items) : items.map(workRow)));
+      S.workMode === 'board' ? workBoard(items) : S.workMode === 'calendar' ? workCalendar(items) : items.map((w) => workRow(w))));
 }
 
 async function viewWorkDetail(id) {
   const w = await api(`work/${encodeURIComponent(id)}`);
-  const stSel = h('select', { tid: 'status-select' }, Object.entries(WSTATUS).map(([v, l]) => opt(v, l, v === w.status)));
+  const stSel = h('select', { tid: 'status-select' }, moveOpts(w));
+  const back = h('textarea', { tid: 'return-comment', class: 'short', maxlength: 1000, placeholder: 'ถ้าจะส่งกลับ: เขียนว่าต้องแก้หรือทำเพิ่มอะไร' });
+  const wurl = `work/${encodeURIComponent(w.id)}`;
   const can = w.permissions || {};
   const ed = { title: h('input', { type: 'text', tid: 'edit-title', value: w.title, maxlength: 200 }),
     owner: h('select', { tid: 'edit-owner' }, S.ref.people.map((p) => opt(p.id, personLabel(p), p.id === w.ownerId))),
@@ -625,12 +635,19 @@ async function viewWorkDetail(id) {
   mount(
     h('a', { class: 'link', href: '#work' }, '← กลับไปรายการงาน'),
     h('section', { class: 'card', tid: 'work-detail' }, workRow(w),
+      can.canReview ? h('div', { class: 'reviewbox', tid: 'review-box' }, h('b', null, `${w.ownerName} ส่งงานนี้ให้คุณตรวจรับ`),
+        h('label', { class: 'field' }, 'ความเห็นถึงผู้รับผิดชอบงาน', back),
+        h('div', { class: 'row btns' },
+          h('button', { tid: 'accept-work', onclick: () => act(() => api(`${wurl}/status`, { status: 'done', version: w.version }), 'ตรวจรับแล้ว งานเสร็จสมบูรณ์ และแจ้งผู้รับผิดชอบงานในแอป') }, 'ตรวจรับงาน (เสร็จ)'),
+          h('button', { class: 'danger', tid: 'return-work', onclick: () => act(() => api(`${wurl}/return`, { comment: back.value, version: w.version }), 'ส่งงานกลับให้แก้ไขแล้ว และแจ้งผู้รับผิดชอบงานในแอป') }, 'ส่งกลับให้แก้ไข')))
+        : w.status === 'review' ? h('div', { class: 'reasons', tid: 'review-wait' }, `ส่งให้ ${w.delegatorName || 'ผู้จ่ายงาน'} ตรวจรับแล้ว กำลังรอผล`)
+          : w.status === 'rework' ? h('div', { class: 'reasons', tid: 'rework-note' }, `${w.delegatorName || 'ผู้จ่ายงาน'} ส่งงานนี้กลับให้แก้ไข ดูรายละเอียดในความเห็นด้านล่าง แก้เสร็จแล้วเลือก “เสร็จ (ส่งตรวจรับ)” อีกครั้ง`) : null,
       w.changeRequest ? h('div', { class: 'reasons' }, `งานนี้เป็นงานลงมือทำของคำขอ ${w.changeRequest.id} “${w.changeRequest.title}” (${CR_STATUS[w.changeRequest.status] || w.changeRequest.status}) — งานเสร็จไม่ได้แปลว่ามาตรฐานใหม่มีผล`) : null,
       can.canSetStatus ? h('div', { class: 'row statusrow' }, h('label', { class: 'field' }, 'สถานะ', stSel),
-        h('button', { class: 'ghost', tid: 'status-save', onclick: () => act(() => api(`work/${encodeURIComponent(w.id)}/status`, { status: stSel.value, version: w.version }), 'บันทึกสถานะแล้ว (ค่า KPI ไม่เปลี่ยนตามสถานะงาน)') }, 'บันทึกสถานะ'))
+        h('button', { class: 'ghost', tid: 'status-save', onclick: () => act(() => api(`work/${encodeURIComponent(w.id)}/status`, { status: stSel.value, version: w.version }), (r) => (r.status === 'review' ? `ส่งให้ ${r.delegatorName || 'ผู้จ่ายงาน'} ตรวจรับแล้ว งานจะเสร็จเมื่อผู้จ่ายงานตรวจรับ` : 'บันทึกสถานะแล้ว (ค่า KPI ไม่เปลี่ยนตามสถานะงาน)')) }, 'บันทึกสถานะ'))
         : h('p', { class: 'mute small', tid: 'status-readonly' }, 'เปลี่ยนสถานะได้เฉพาะเจ้าของงานหรือผู้มีอำนาจของงานนี้'),
-      can.canEdit ? h('details', { class: 'more', tid: 'work-edit' }, h('summary', null, 'แก้ชื่องาน ผู้รับผิดชอบ หรือวันส่ง'),
-        h('div', { class: 'grid' }, h('label', { class: 'field' }, 'ชื่องาน', ed.title), h('label', { class: 'field' }, 'ผู้รับผิดชอบ', ed.owner), h('label', { class: 'field' }, w.type === 'routine_occurrence' ? 'วันส่ง (รอบงานประจำ แก้ผ่านที่ประชุม)' : 'วันส่ง', ed.due)),
+      can.canEdit ? h('details', { class: 'more', tid: 'work-edit' }, h('summary', null, 'แก้ชื่องาน ผู้รับผิดชอบงาน หรือวันส่ง'),
+        h('div', { class: 'grid' }, h('label', { class: 'field' }, 'ชื่องาน', ed.title), h('label', { class: 'field' }, 'ผู้รับผิดชอบงาน', ed.owner), h('label', { class: 'field' }, w.type === 'routine_occurrence' ? 'วันส่ง (รอบงานประจำ แก้ผ่านที่ประชุม)' : 'วันส่ง', ed.due)),
         h('div', { class: 'row' }, h('button', { tid: 'edit-save', onclick: saveEdit }, 'บันทึกการแก้ไข'), h('span', { class: 'mute small' }, 'แก้ได้เพราะคุณเป็นผู้มีอำนาจของงานนี้ ทุกการแก้ถูกเก็บในประวัติ'))) : null),
     h('section', { class: 'card', tid: 'work-comments' }, h('h2', null, `ความเห็น (${w.comments.length})`),
       w.comments.length ? w.comments.map((c) => h('div', { class: 'item', tid: 'comment' }, h('div', { class: 'small mute who' }, avatar(c.authorId, c.authorName), `${c.authorName} · ${fmtTime(c.at)}`), h('div', { class: 'pre' }, c.body)))
@@ -638,10 +655,10 @@ async function viewWorkDetail(id) {
       h('label', { class: 'field' }, 'เขียนความเห็น', body),
       h('div', { class: 'row' }, mention, h('span', { class: 'mute small' }, 'พิมพ์ @ชื่อ หรือ @รหัส เพื่อแจ้งคนนั้นในแอป')),
       h('div', { class: 'row' }, h('button', { tid: 'comment-save', onclick: () => act(() => api(`work/${encodeURIComponent(w.id)}/comments`, { body: body.value }), 'บันทึกความเห็นแล้ว') }, 'ส่งความเห็น'),
-        h('span', { class: 'mute small' }, 'เจ้าของงานจะเห็นการแจ้งเตือนในหน้า “ของฉัน” เท่านั้น ไม่มีการส่งอีเมลหรือข้อความออกนอกระบบ'))),
+        h('span', { class: 'mute small' }, 'เจ้าของงานจะเห็นการแจ้งเตือนในหน้า “งานของฉัน” เท่านั้น ไม่มีการส่งอีเมลหรือข้อความออกนอกระบบ'))),
     h('section', { class: 'card', tid: 'work-trail' }, h('h2', null, 'ที่มาจากการประชุม'),
       w.trail.length ? w.trail.map((t) => h('div', { class: 'item' }, h('div', { class: 'row' }, chip(KIND[t.kind], 'kind'), h('a', { class: 'link', href: `#inbox/${t.meetingId}` }, `${t.meetingId} ${t.meetingTitle}`), chip(t.revisionId)),
-        evidenceBlock(t.evidence), t.userEvidence.map((u) => h('div', { class: 'small mute' }, `ผู้ตรวจกำหนดเอง: ${FIELD[u.field] || u.field} = ${u.value ?? '-'} · ${u.byName}`)),
+        evidenceBlock(t.evidence), t.userEvidence.map((u) => h('div', { class: 'small mute' }, `ผู้จ่ายงานกำหนดเอง: ${FIELD[u.field] || u.field} = ${u.value ?? '-'} · ${u.byName}`)),
         h('div', { class: 'mute small' }, `ยืนยันโดย ${t.decidedBy} · ${fmtTime(t.decidedAt)} · ใบรับ ${t.receipt?.id}`)))
         : h('p', { class: 'mute' }, 'งานนี้มาจากข้อมูลตั้งต้น ยังไม่มีข้อเสนอจากการประชุม')),
     h('section', { class: 'card' }, h('h2', null, 'ประวัติการเปลี่ยนแปลง'), auditRows(w.audit)),
@@ -661,6 +678,7 @@ async function viewHome() {
     h('section', { class: 'card', tid: 'home' }, h('h2', { tid: 'home-title' }, `สวัสดี ${me?.name ?? ''}`),
       h('div', { class: 'tiles' },
         h('a', { class: `tile${d.queueCount ? ' hot' : ''}`, href: '#queue', tid: 'home-queue' }, h('span', { class: 'big' }, String(d.queueCount)), h('span', null, 'ข้อเสนอรอคุณตรวจ')),
+        h('a', { class: `tile${d.toReview.length ? ' hot' : ''}`, href: '#home', tid: 'home-review' }, h('span', { class: 'big' }, String(d.toReview.length)), h('span', null, 'งานรอคุณตรวจรับ')),
         h('a', { class: 'tile', href: '#work', tid: 'home-open' }, h('span', { class: 'big' }, String(d.work.length)), h('span', null, 'งานของคุณที่ยังไม่เสร็จ')),
         h('a', { class: `tile${late.length ? ' hot' : ''}`, href: '#work', tid: 'home-late' }, h('span', { class: 'big' }, String(late.length)), h('span', null, 'เกินกำหนด')),
         d.isCoordinator ? h('a', { class: 'tile', href: '#import', tid: 'home-import' }, h('span', { class: 'big' }, '+'), h('span', null, 'นำเข้าบันทึกประชุม')) : null)),
@@ -671,8 +689,9 @@ async function viewHome() {
         n.workItemId ? h('a', { class: 'link', href: `#work/${n.workItemId}` }, n.text) : h('span', null, n.text), h('div', { class: 'mute small' }, fmtTime(n.at))))
         : h('p', { class: 'mute' }, 'ยังไม่มีแจ้งเตือน'),
       h('p', { class: 'mute small' }, 'แจ้งเตือนแสดงในแอปนี้เท่านั้น ไม่มีการส่งอีเมลหรือข้อความถึงใคร')),
+    d.toReview.length ? h('section', { class: 'card', tid: 'home-review-list' }, h('h2', null, `งานที่ส่งกลับมาให้ฉันตรวจรับ (${d.toReview.length})`), d.toReview.map((w) => workRow(w))) : null,
     h('section', { class: 'card', tid: 'home-work' }, h('h2', null, 'งานของฉันที่ยังไม่เสร็จ'),
-      d.work.length ? groups.filter(([, list]) => list.length).map(([label, list, cls]) => h('div', { class: 'ugroup', tid: `home-group-${cls}` }, h('h4', { class: cls }, `${label} (${list.length})`), list.map(workRow)))
+      d.work.length ? groups.filter(([, list]) => list.length).map(([label, list, cls]) => h('div', { class: 'ugroup', tid: `home-group-${cls}` }, h('h4', { class: cls }, `${label} (${list.length})`), list.map((w) => workRow(w, { mine: true }))))
         : h('p', { class: 'mute' }, 'ไม่มีงานค้าง')),
   );
 }
@@ -683,7 +702,7 @@ async function viewContext() {
     h('section', { class: 'card' }, h('h2', null, 'เป้าหมาย (ข้อมูลตั้งต้น อ่านอย่างเดียว)'),
       c.strategicGoals.map((g) => h('div', { class: 'item' }, h('b', null, `${g.id} ${g.title}`), h('div', { class: 'mute small' }, `ระยะยาว ${g.periodStart} ถึง ${g.periodEnd}`),
         g.annualGoals.map((a) => h('div', { class: 'small' }, `↳ ${a.id} ${a.title} (${a.periodStart} ถึง ${a.periodEnd})`))))),
-    c.kpis.map((k) => h('section', { class: 'card', tid: `kpi-${k.id}` }, h('h2', null, `KPI ${k.id} · ${k.name}`), h('p', { class: 'mute small' }, `${k.definition} · ผู้รับผิดชอบ ${k.ownerName}`),
+    c.kpis.map((k) => h('section', { class: 'card', tid: `kpi-${k.id}` }, h('h2', null, `KPI ${k.id} · ${k.name}`), h('p', { class: 'mute small' }, `${k.definition} · ผู้รับผิดชอบงาน ${k.ownerName}`),
       h('div', { class: 'grid' },
         h('div', null, h('div', { class: 'mute small' }, 'ค่าจริงล่าสุด (actual)'), k.measurements.length ? k.measurements.map((m) => h('div', null, h('span', { class: 'big', tid: `actual-${k.id}` }, `${m.value}${k.unit}`), h('div', { class: 'mute small' }, `ช่วง ${m.period} · แหล่ง: ${m.source}`))) : h('div', { class: 'mute' }, 'ยังไม่มี')),
         h('div', null, h('div', { class: 'mute small' }, 'เป้าหมาย (target)'), k.targets.length ? k.targets.map((t) => h('div', null, h('span', { class: 'big', tid: `target-${k.id}` }, `${t.value}${k.unit}`), h('div', { class: 'mute small' }, `ช่วง ${t.period} · เวอร์ชัน ${t.version}`))) : h('div', { class: 'mute' }, 'ยังไม่กำหนด'))),
@@ -702,7 +721,7 @@ function recordList(title, tid, rows, line) {
   return h('section', { class: 'card', tid }, h('h2', null, `${title} (${rows.length})`), rows.length ? rows.map(line) : h('p', { class: 'mute' }, 'ไม่มี'));
 }
 const propLine = (p) => h('div', { class: 'item', tid: `fu-${p.draftKey}` }, h('div', { class: 'row' }, chip(p.draftKey), chip(KIND[p.kind], 'kind'), h('b', null, p.title)),
-  h('div', { class: 'mute small' }, `ผู้รับเรื่อง ${p.reviewerName ?? '-'} · ${p.reasons.map((r) => r.text).join(' · ') || 'พร้อมยืนยัน'} · `, h('a', { class: 'link', href: `#inbox/${p.meetingId}` }, p.meetingTitle)));
+  h('div', { class: 'mute small' }, `ผู้จ่ายงาน ${p.reviewerName ?? '-'} · ${p.reasons.map((r) => r.text).join(' · ') || 'พร้อมยืนยัน'} · `, h('a', { class: 'link', href: `#inbox/${p.meetingId}` }, p.meetingTitle)));
 
 async function viewFollowup() {
   const f = S.fu || (S.fu = { asOf: today(), orgUnitId: '' });
@@ -714,7 +733,7 @@ async function viewFollowup() {
         h('label', { class: 'field' }, 'หน่วยงาน', h('select', { tid: 'fu-org', onchange: (e) => { f.orgUnitId = e.target.value; render(); } }, opt('', '(ทั้งหมด)'), S.ref.orgs.map((o) => opt(o.id, o.name, o.id === f.orgUnitId))))),
       h('p', { class: 'mute small' }, 'ทุกส่วนคำนวณจากรายการชุดเดียวกับหน้า "งาน" ไม่มีการส่งแจ้งเตือนจริง')),
     recordList('เกินกำหนด', 'fu-overdue', d.overdue, workRow), recordList('งานเปิด', 'fu-open', d.open, workRow),
-    recordList('รอมอบหมายผู้รับผิดชอบ', 'fu-assign', d.awaitingAssignment, propLine), recordList('รอผู้มีอำนาจอนุมัติ', 'fu-approval', d.awaitingApproval, propLine),
+    recordList('รอมอบหมายผู้รับผิดชอบงาน', 'fu-assign', d.awaitingAssignment, propLine), recordList('รอผู้มีอำนาจอนุมัติ', 'fu-approval', d.awaitingApproval, propLine),
     recordList('รอระบุขอบเขต / ต้องถามเพิ่ม', 'fu-routing', d.pendingRouting, propLine),
     recordList('ข้อตกลง', 'fu-decisions', d.decisions, (r) => h('div', { class: 'item' }, h('b', null, `${r.id} ${r.text}`), h('div', { class: 'mute small' }, `ยืนยันโดย ${r.authority}`), src(r))),
     recordList('คำขอเปลี่ยนแปลง', 'fu-changes', d.changeRequests, (r) => h('div', { class: 'item', tid: `cr-${r.id}`, 'data-status': r.status }, h('b', null, `${r.id} ${r.title}`),

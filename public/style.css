@@ -72,7 +72,7 @@ main[inert] { opacity:.55; }
 .item.unread { background:#f3f8ff; border-left:3px solid var(--accent); padding-left:.6rem; }
 .seg-ctl { gap:0; margin:.2rem 0 .6rem; } .seg-ctl button { border-radius:0; min-width:5.5rem; } .seg-ctl button:first-child { border-radius:8px 0 0 8px; } .seg-ctl button:last-child { border-radius:0 8px 8px 0; }
 .searchrow { flex-wrap:nowrap; margin-bottom:.6rem; } .searchrow input { flex:1; } .searchrow button { flex:none; }
-.board { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:.6rem; align-items:start; }
+.board { display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:.6rem; align-items:start; }
 .col { background:#f1f3f7; border-radius:10px; padding:.5rem; min-height:8rem; border:2px solid transparent; } .col.over { border-color:var(--accent); background:#e6effc; }
 .bcard { background:#fff; border:1px solid var(--line); border-radius:8px; padding:.5rem; margin-bottom:.45rem; cursor:grab; display:flex; flex-direction:column; gap:.25rem; }
 .bcard select { min-height:36px; padding:.2rem .4rem; }
@@ -94,3 +94,9 @@ main[inert] { opacity:.55; }
 .bcard.st-todo { border-left:4px solid #8a94a3; } .bcard.st-in_progress { border-left:4px solid var(--accent); } .bcard.st-blocked { border-left:4px solid var(--bad); } .bcard.st-done { border-left:4px solid var(--ok); background:#f3faf5; }
 blockquote .quote { display:block; } blockquote .quote.clamp { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
 button.linkbtn { border:0; background:none; color:var(--accent); padding:0; min-height:28px; font-size:.82rem; text-decoration:underline; }
+.col.st-review { border-top:4px solid #7a5bc0; } .col.st-rework { border-top:4px solid var(--warn); }
+.bcard.st-review { border-left:4px solid #7a5bc0; } .bcard.st-rework { border-left:4px solid var(--warn); background:#fffaf0; }
+.wtitle { font-size:1.02rem; margin-bottom:.2rem; } .wtitle a { text-decoration:none; color:var(--ink); } .wtitle a:hover { text-decoration:underline; }
+.reviewbox { border:2px solid #7a5bc0; background:#f6f2fd; border-radius:10px; padding:.6rem .7rem; margin:.5rem 0; display:flex; flex-direction:column; gap:.4rem; }
+details.fold > summary { color:var(--mute); font-size:.9rem; }
+@media (min-width:561px) and (max-width:980px) { .board { grid-template-columns:repeat(3, minmax(0, 1fr)); } }

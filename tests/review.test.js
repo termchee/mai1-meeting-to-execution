@@ -59,6 +59,8 @@ test('AT-14 routine occurrences are separate records; closing one touches neithe
   const other = work(db, 'RA-1204');
   const w = work(db, 'RA-1211');
   review.setWorkStatus(db, 'RA-1211', 'U-MAY', { status: 'done', version: w.version });
+  assert.equal(work(db, 'RA-1211').status, 'review', 'the owner hands it in; it is not done until the delegator accepts');
+  review.setWorkStatus(db, 'RA-1211', 'U-HEAD', { status: 'done', version: w.version + 1 });
   assert.equal(work(db, 'RA-1211').status, 'done');
   assert.deepEqual(work(db, 'RA-1204'), other);
   assert.deepEqual(template(db, 'RT-A1SUM'), tplBefore);
@@ -234,6 +236,7 @@ test('AT-15 routine change request and its implementation task are separate; the
     assert.deepEqual(template(db, 'RT-INSPECT'), tpl, 'template row untouched');
     assert.equal(count(db, 'routine_template'), 2);
     review.setWorkStatus(db, w.id, 'U-MECH', { status: 'done', version: w.version });
+    review.setWorkStatus(db, w.id, views.workView(db, getWorkRow(db, w.id)).delegatorId, { status: 'done', version: w.version + 1 });
     assert.equal(db.prepare('SELECT status FROM change_request WHERE id = ?').get(cr.id).status, 'approved_not_implemented', 'finishing the task does not roll the change out');
     assert.deepEqual(template(db, 'RT-INSPECT'), tpl);
     const rec = views.records(db).changeRequests[0];
@@ -392,13 +395,39 @@ test('UX direct edit is limited to the scope authority, versioned, audited and a
   assert.deepEqual(kinds('U-MAY2'), ['work_assigned']);
   const a = views.workDetail(db, 'W-ROUTE-12', 'U-PM').audit.find((x) => x.action === 'work_edit');
   assert.deepEqual([a.before.owner_id, a.after.owner_id, a.before.due_date, a.after.due_date], ['U-ART2', 'U-MAY2', '2026-12-10', '2026-12-15']);
-  assert.deepEqual(views.workDetail(db, 'W-ROUTE-12', 'U-PM').permissions, { canEdit: true, canSetStatus: true });
-  assert.deepEqual(views.workDetail(db, 'W-ROUTE-12', 'U-MAY2').permissions, { canEdit: false, canSetStatus: true });
-  assert.deepEqual(views.workDetail(db, 'W-ROUTE-12', 'U-COORD').permissions, { canEdit: false, canSetStatus: false });
+  assert.deepEqual(views.workDetail(db, 'W-ROUTE-12', 'U-PM').permissions, { canEdit: true, canSetStatus: true, canReview: false });
+  assert.deepEqual(views.workDetail(db, 'W-ROUTE-12', 'U-MAY2').permissions, { canEdit: false, canSetStatus: true, canReview: false });
+  assert.deepEqual(views.workDetail(db, 'W-ROUTE-12', 'U-COORD').permissions, { canEdit: false, canSetStatus: false, canReview: false });
 
   review.addComment(db, 'W-ROUTE-12', 'U-PM', { body: 'ฝาก @อาร์ต กับ @u-mech และ @ไม่มีคนนี้ ดูด้วย @U-PM' });
   assert.deepEqual(kinds('U-MECH'), ['mention'], 'an id is matched without regard to case');
   assert.deepEqual(kinds('U-ART2'), ['work_changed'], 'a name shared by two people is not guessed');
   assert.deepEqual(kinds('U-PM'), [], 'mentioning yourself does nothing');
   assert.deepEqual(kinds('U-MAY2'), ['comment', 'work_assigned']);
+});
+
+function getWorkRow(db, id) { return db.prepare('SELECT * FROM work_item WHERE id = ?').get(id); }
+
+test('hand-in loop: owner done -> review; delegator accepts, or sends back with a comment -> rework -> review again', () => {
+  const db = freshDb();
+  const own = getWorkRow(db, 'W-ROUTE-12').owner_id;
+  const st = () => getWorkRow(db, 'W-ROUTE-12');
+  const v = () => st().version;
+  const del = views.workView(db, st()).delegatorId;
+  assert.equal(del, 'U-PM', 'seeded project task: the project owner checks it');
+  assert.equal(review.setWorkStatus(db, 'W-ROUTE-12', own, { status: 'done', version: v() }).status, 'review');
+  assert.equal(caught(() => review.setWorkStatus(db, 'W-ROUTE-12', own, { status: 'done', version: v() })).code, 'no_change');
+  assert.equal(views.home(db, 'U-PM', '2026-12-12').toReview.map((w) => w.id).join(), 'W-ROUTE-12');
+  assert.equal(views.workDetail(db, 'W-ROUTE-12', 'U-PM').permissions.canReview, true);
+  assert.equal(views.workDetail(db, 'W-ROUTE-12', own).permissions.canReview, false);
+  assert.equal(caught(() => review.returnWork(db, 'W-ROUTE-12', own, { comment: 'ขอแก้เอง', version: v() })).status, 403);
+  assert.equal(caught(() => review.returnWork(db, 'W-ROUTE-12', 'U-PM', { comment: '', version: v() })).code, 'empty_comment');
+  assert.equal(review.returnWork(db, 'W-ROUTE-12', 'U-PM', { comment: 'ขาดตารางเปรียบเทียบ', version: v() }).status, 'rework');
+  const d = views.workDetail(db, 'W-ROUTE-12', own);
+  assert.match(d.comments.at(-1).body, /ส่งกลับแก้ไข: ขาดตารางเปรียบเทียบ/);
+  assert.ok(views.home(db, own, '2026-12-12').notices.some((n) => n.kind === 'work_returned'));
+  assert.equal(caught(() => review.returnWork(db, 'W-ROUTE-12', 'U-PM', { comment: 'อีกรอบ', version: v() })).code, 'not_in_review');
+  assert.equal(review.setWorkStatus(db, 'W-ROUTE-12', own, { status: 'done', version: v() }).status, 'review');
+  assert.equal(review.setWorkStatus(db, 'W-ROUTE-12', 'U-PM', { status: 'done', version: v() }).status, 'done');
+  assert.ok(views.home(db, own, '2026-12-12').notices.some((n) => n.kind === 'work_accepted'));
 });
