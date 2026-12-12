@@ -849,6 +849,7 @@ async function viewAdmin() {
     const row = h('tr', { tid: `emp-${k}`, 'data-name': `${p.name} ${p.nickname}`, class: p.leftAt || !p.active ? 'off' : '' },
       h('td', null, h('b', null, p.name), p.isAdmin ? [' ', chip('Admin', 'kind')] : null), h('td', null, p.nickname || '—'), h('td', null, p.username ? p.username : h('span', { class: 'mute' }, 'ยังไม่ตั้ง')), h('td', { class: 'wrap' }, path[0] || '-'), h('td', { class: 'wrap' }, path.slice(1).join(' › ') || '-'),
       h('td', null, p.supervisorName || '—'), h('td', { class: 'num' }, String(p.openWork)), h('td', { class: 'num' }, String(p.reports)), h('td', null, state), h('td', null, toggle));
+    ['ชื่อ-นามสกุล', 'ชื่อเล่น', 'ชื่อผู้ใช้', 'บริษัท', 'ฝ่าย/แผนก', 'หัวหน้างาน', 'งานค้าง', 'ลูกทีม', 'สถานะ', ''].forEach((label, i) => { row.children[i].dataset.label = label; });
     const cell = h('td', { colspan: '10' });
     formRow.append(cell);
     if (p.leftAt) { put(cell, h('p', { class: 'mute small' }, `ลาออกเมื่อ ${fmtTime(p.leftAt)} งานที่ยังไม่เสร็จถูกโอนให้หัวหน้างานในตอนนั้น ประวัติเดิมยังอยู่ครบ`),

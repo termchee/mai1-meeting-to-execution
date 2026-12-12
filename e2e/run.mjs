@@ -678,6 +678,12 @@ async function mobile(browser) {
     overflow[`work-${mode}`] = await noOverflow(page);
     if (mode === 'board') await page.screenshot({ path: resolve(SHOTS, '13-mobile-board.png') });
   }
+  await setActor(page, 'U-ADMIN');
+  await nav(page, 'admin');
+  overflow.admin = await noOverflow(page);
+  await page.tap(t('emp-open-U-MECH'));
+  overflow['admin-form'] = await noOverflow(page);
+  await page.screenshot({ path: resolve(SHOTS, '15-mobile-admin.png') });
   check('AT-25', 'มือถือ: ตัวกรอง Inbox เป็นแถวเดียวเลื่อนข้างได้ ไม่ซ้อนเป็นปุ่มเต็มจอ', filterRow <= 60, String(filterRow));
   check('AT-25', 'ไม่มีข้อความ null/undefined หลุดบนหน้าจอ', !/\bnull\b|\bundefined\b|\[object /.test(await page.locator('main').innerText()));
   check('AT-25', 'มือถือ: ไม่มีการล้นแนวนอนในทุกหน้า', Object.values(overflow).every(Boolean), JSON.stringify(overflow));
