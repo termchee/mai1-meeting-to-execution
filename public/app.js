@@ -122,7 +122,7 @@ function idemKey(p) {
 }
 
 // ---------- proposal card ----------
-// Long quotes are clamped to two lines and only the first two quotes show; the full text stays one click away.
+// Quotes are folded away by default; inside, long quotes are clamped to two lines with a toggle.
 function evidenceBlock(evidence) {
   const one = (e) => {
     const long = e.quote.length > 110;
@@ -134,9 +134,8 @@ function evidenceBlock(evidence) {
     } }, 'ดูเต็ม') : null;
     return h('blockquote', { tid: `evidence-${e.seg}` }, h('span', { class: 'src' }, [e.seg, e.ts, e.speaker].filter(Boolean).join(' · ')), q, more);
   };
-  const all = evidence.map(one);
-  if (all.length <= 2) return all;
-  return [...all.slice(0, 2), h('details', { class: 'more' }, h('summary', null, `ดูบทพูดอีก ${all.length - 2} บรรทัด`), all.slice(2))];
+  if (!evidence.length) return [];
+  return [h('details', { class: 'more', tid: 'evidence-box' }, h('summary', null, `ดูบทพูดจากที่ประชุม (${evidence.length} บรรทัด)`), evidence.map(one))];
 }
 
 function proposalCard(p) {

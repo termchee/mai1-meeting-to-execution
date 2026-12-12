@@ -558,6 +558,8 @@ async function mobile(browser) {
   await page.locator(t('proposal-B13')).waitFor();
   overflow.inbox = await noOverflow(page);
   const filterRow = (await page.locator(t('inbox-filters')).boundingBox()).height;
+  check('AT-25', 'มือถือ: บทพูดถูกพับไว้ก่อน จนกว่าจะกดดู', !(await page.locator(`${t('proposal-B05')} ${t('evidence-B05')}`).isVisible()));
+  await page.locator(`${t('proposal-B05')} ${t('evidence-box')} summary`).tap();
   check('AT-25', 'มือถือ: Inbox แสดงข้อเสนอครบ 11 และหลักฐานอ่านได้ในจอ', (await count(page, '[data-testid^="proposal-B"]')) === 11 && await page.locator(`${t('proposal-B05')} ${t('evidence-B05')}`).isVisible());
   await page.screenshot({ path: resolve(SHOTS, '06-mobile-inbox.png') });
   await setActor(page, 'U-PM');
