@@ -170,7 +170,7 @@ export function proposalView(db, p, actorId, segMap = segmentMap(db, p.meeting_r
     resultType: p.result_type, resultId: p.result_id, decidedBy: personName(db, p.decided_by), decidedAt: p.decided_at, decisionNote: p.decision_note,
     receipt: one(db, 'SELECT id, at, idempotency_key AS idempotencyKey, proposal_revision AS proposalRevision FROM apply_receipt WHERE proposal_id = ?', p.id) ?? null,
     permissions: perm,
-    redirectTargets: perm.canRedirect ? redirectTargets(db, meeting, p) : [],
+    redirectTargets: perm.canRedirect ? redirectTargets(db, meeting, p, actorId) : [],
   };
 }
 

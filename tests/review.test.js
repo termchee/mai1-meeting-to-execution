@@ -293,9 +293,11 @@ test('AT-20 reject and defer create nothing; redirect needs a reason, an eligibl
   assert.deepEqual([d.state, d.reviewer_id], ['pending_review', 'U-CHAIR']);
 
   let b = prop(db, r.revisionId, 'B05');
-  assert.equal(caught(() => review.redirect(db, b.id, b.revision, 'U-MAC', { toPersonId: 'U-CHAIR', reason: '' })).code, 'bad_reason');
-  assert.equal(caught(() => review.redirect(db, b.id, b.revision, 'U-MAC', { toPersonId: 'U-OTHER', reason: 'ลองส่ง' })).code, 'no_authority');
-  assert.equal(caught(() => review.redirect(db, b.id, b.revision, 'U-MAC', { toPersonId: 'U-KPI', reason: 'ลองส่ง' })).code, 'no_authority');
+  // A delegator who is not the facilitator still needs a reason and a target whose role covers the item.
+  assert.equal(b.reviewer_id, 'U-PM');
+  assert.equal(caught(() => review.redirect(db, b.id, b.revision, 'U-PM', { toPersonId: 'U-CHAIR', reason: '' })).code, 'bad_reason');
+  assert.equal(caught(() => review.redirect(db, b.id, b.revision, 'U-PM', { toPersonId: 'U-OTHER', reason: 'ลองส่ง' })).code, 'no_authority');
+  assert.equal(caught(() => review.redirect(db, b.id, b.revision, 'U-IT04', { toPersonId: 'U-OTHER', reason: 'ลองส่ง' })).status, 403);
   const oldRev = b.revision;
   b = review.redirect(db, b.id, b.revision, 'U-MAC', { toPersonId: 'U-CHAIR', reason: 'หัวหน้าประชุมขอเลือกคนเอง' });
   assert.deepEqual([b.reviewer_id, b.review_role, b.state, b.revision], ['U-CHAIR', 'decision_owner', 'pending_review', oldRev + 1]);
@@ -442,4 +444,29 @@ test('the facilitator can fill in executor and due date, but only the delegator 
   assert.equal(p.reviewer_id, 'U-PM', 'the delegator does not change');
   assert.equal(caught(() => review.apply(db, { proposalId: p.id, revision: p.revision, idempotencyKey: key() }, 'U-MAC')).status, 403);
   assert.equal(review.apply(db, { proposalId: p.id, revision: p.revision, idempotencyKey: key() }, 'U-PM').result.type, 'work_item');
+});
+
+test('the facilitator names any delegator; that person sets executor and due date and confirms; no dead end', () => {
+  const db = freshDb();
+  const r = importFixture(db, 'B');
+  // B12 has no scope authority, so it waits with the facilitator.
+  let b = prop(db, r.revisionId, 'B12');
+  assert.equal(b.state, 'pending_routing');
+  assert.equal(caught(() => review.redirect(db, b.id, b.revision, 'U-IT04', { toPersonId: 'U-IT05' })).status, 403);
+  b = review.redirect(db, b.id, b.revision, 'U-MAC', { toPersonId: 'U-IT04' });
+  assert.deepEqual([b.reviewer_id, b.review_role, b.field_sources.assignedDelegator.by], ['U-IT04', 'facilitator_assigned', 'U-MAC']);
+  const perm = (who) => review.permissions(db, db.prepare('SELECT m.* FROM meeting m JOIN meeting_revision v ON v.meeting_id = m.id WHERE v.id = ?').get(r.revisionId), getProposal(db, b.id), who);
+  // The named delegator fills in who and when, also after changing other details, and keeps the item.
+  if (b.kind !== 'create_task') b = review.edit(db, b.id, b.revision, 'U-IT04', { kind: 'create_task', orgUnitId: 'O-IT' });
+  assert.deepEqual([perm('U-IT04').canAssign, perm('U-IT05').canAssign, perm('U-IT05').canApply], [true, false, false]);
+  b = review.edit(db, b.id, b.revision, 'U-IT04', { ownerId: 'U-IT05', dueDate: '2026-12-20' });
+  assert.deepEqual([b.state, b.reviewer_id, b.owner_id, b.due_date], ['pending_review', 'U-IT04', 'U-IT05', '2026-12-20']);
+  assert.equal(caught(() => review.apply(db, { proposalId: b.id, revision: b.revision, idempotencyKey: key() }, 'U-IT05')).status, 403);
+  const before = count(db, 'work_item');
+  const out = review.apply(db, { proposalId: b.id, revision: b.revision, idempotencyKey: key() }, 'U-IT04');
+  assert.equal(count(db, 'work_item'), before + 1);
+  const w = db.prepare('SELECT * FROM work_item WHERE source_proposal_id = ?').get(b.id);
+  assert.deepEqual([w.owner_id, w.due_date, review.workDelegator(db, w)], ['U-IT05', '2026-12-20', 'U-IT04']);
+  assert.ok(out);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_event WHERE action = 'redirect' AND proposal_id = ?").get(b.id).n, 1);
 });

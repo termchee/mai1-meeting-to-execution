@@ -3,7 +3,7 @@
 import { AppError, audit, j, nextId, notify, nowIso, tx } from './db.js';
 import { isIsoDate } from './dates.js';
 import {
-  OPEN_STATES, REASON_TEXT, ROLE_LABEL, authorityOptions, computeReasons, hasAuthority, holders, isCoordinator,
+  OPEN_STATES, REASON_TEXT, ROLE_LABEL, assignedDelegator, authorityOptions, computeReasons, hasAuthority, holders, isCoordinator,
   isMeetingOwner,
 } from './route.js';
 import { buildProposal, findSimilarWork, finalize, resolvePerson, setTarget, validateEvidence } from './reconcile.js';
@@ -44,7 +44,7 @@ export function permissions(db, meeting, p, actorId) {
   let applyBlock = null;
   if (!open) applyBlock = 'รายการนี้ปิดแล้ว';
   else if (p.kind === 'ask_clarification') applyBlock = 'รายการนี้ยังเป็นคำถาม ต้องระบุรายละเอียดและเปลี่ยนเป็นงาน/ข้อตกลงก่อน';
-  else if (p.state !== 'pending_review') applyBlock = 'ยังไม่มีผู้มีอำนาจรับเรื่อง ผู้นัดประชุมต้องระบุขอบเขตหรือส่งต่อก่อน';
+  else if (p.state !== 'pending_review') applyBlock = 'ยังไม่มีผู้จ่ายงาน ผู้นัดประชุมต้องกด “กำหนดผู้จ่ายงาน” ด้านล่างก่อน';
   else if (!isReviewer) applyBlock = `ผู้จ่ายงานคือ ${name(db, p.reviewer_id)} ไม่ใช่ผู้ใช้ที่เลือกอยู่`;
   else if (!auth) applyBlock = 'บทบาทของผู้ใช้ที่เลือกไม่มีอำนาจยืนยันรายการในขอบเขตนี้';
   else if (reasons.length) applyBlock = `ยังไม่พร้อมยืนยัน: ${reasons.map((r) => REASON_TEXT[r] || r).join(' · ')}`;
@@ -195,8 +195,10 @@ export function edit(db, id, revision, actorId, edits) {
 }
 
 /** People this proposal may be handed to: holders of a role with authority over it, or the meeting's coordinators. */
-export function redirectTargets(db, meeting, p) {
+export function redirectTargets(db, meeting, p, actorId = null) {
   const ids = new Set();
+  // The facilitator (or the meeting's chair) may name anyone as delegator.
+  if (isCoordinator(db, meeting, actorId) || isMeetingOwner(db, meeting, actorId)) for (const x of db.prepare('SELECT id FROM person WHERE active = 1').all()) ids.add(x.id);
   for (const o of authorityOptions(p)) for (const id of holders(db, o.role, o.scopeType, o.scopeId)) ids.add(id);
   for (const x of db.prepare('SELECT id FROM person WHERE active = 1').all()) {
     if (isCoordinator(db, meeting, x.id) || isMeetingOwner(db, meeting, x.id)) ids.add(x.id);
@@ -211,7 +213,8 @@ export function redirect(db, id, revision, actorId, { toPersonId, reason } = {})
     requireOpen(p);
     requireRevision(p, revision);
     if (!permissions(db, meeting, p, actorId).canRedirect) throw new AppError(403, 'forbidden', 'ผู้ใช้ที่เลือกไม่มีสิทธิ์ส่งต่อรายการนี้');
-    const why = String(reason || '').trim();
+    const byFacilitator = isCoordinator(db, meeting, actorId) || isMeetingOwner(db, meeting, actorId);
+    const why = String(reason || '').trim() || (byFacilitator ? 'ผู้นัดประชุมกำหนดผู้จ่ายงาน' : '');
     if (why.length < 3 || why.length > 500) throw new AppError(422, 'bad_reason', 'ต้องระบุเหตุผลในการส่งต่อ');
     const to = getPerson(db, String(toPersonId));
     if (!to || !to.active) throw new AppError(422, 'bad_person', 'ไม่พบผู้จ่ายงานที่เลือก');
@@ -224,13 +227,18 @@ export function redirect(db, id, revision, actorId, { toPersonId, reason } = {})
         review_scope_type: match ? match.scopeType : p.review_scope_type, review_scope_id: match ? match.scopeId : p.review_scope_id,
         state: p.kind === 'ask_clarification' ? 'pending_clarification' : 'pending_review',
       });
+      delete p.field_sources.assignedDelegator;
+    } else if (byFacilitator) {
+      // No role covers this person here, so the facilitator's choice is what gives them the item. It is recorded and audited.
+      Object.assign(p, { reviewer_id: to.id, review_role: 'facilitator_assigned', state: p.kind === 'ask_clarification' ? 'pending_clarification' : 'pending_review' });
+      p.field_sources.assignedDelegator = { to: to.id, by: actorId, at: nowIso() };
     } else if (toCoord) {
       Object.assign(p, { reviewer_id: to.id, review_role: 'mac', state: p.kind === 'ask_clarification' ? 'pending_clarification' : 'pending_routing' });
     } else {
       throw new AppError(422, 'no_authority', `${to.display_name} ไม่มีบทบาทที่รับรายการประเภทนี้ในขอบเขตนี้ได้ จึงส่งต่อไม่ได้`);
     }
     p.routing_rule = 'REDIRECT';
-    p.routing_reason = `ส่งต่อโดย ${name(db, actorId)}: ${why}`;
+    p.routing_reason = `${assignedDelegator(p) ? 'กำหนดผู้จ่ายงานโดย' : 'ส่งต่อโดย'} ${name(db, actorId)}: ${why}`;
     p.revision += 1;
     p.pending_reasons = computeReasons(p);
     saveProposal(db, p);
@@ -406,7 +414,7 @@ function applyInTx(db, { proposalId, revision, idempotencyKey }, actorId) {
   requireOpen(p);
   requireRevision(p, revision);
   if (p.kind === 'ask_clarification') fail(422, 'not_ready', 'รายการนี้ยังเป็นคำถาม ยืนยันไม่ได้');
-  if (p.state !== 'pending_review') fail(409, 'not_routed', 'รายการนี้ยังไม่มีผู้มีอำนาจรับเรื่อง');
+  if (p.state !== 'pending_review') fail(409, 'not_routed', 'รายการนี้ยังไม่มีผู้จ่ายงาน ผู้นัดประชุมต้องกำหนดก่อน');
   if (p.reviewer_id !== actorId || !hasAuthority(db, meeting, p, actorId)) {
     const need = authorityOptions(p).map((o) => `${ROLE_LABEL[o.role]} ของ ${o.scopeId}`).join(' / ') || 'ผู้นัดประชุม';
     fail(403, 'forbidden', `${name(db, actorId)} ไม่มีอำนาจยืนยันรายการนี้ ผู้จ่ายงานคือ ${name(db, p.reviewer_id)} (${need})`);

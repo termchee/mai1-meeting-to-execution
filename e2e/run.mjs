@@ -187,13 +187,11 @@ async function desktop(browser) {
   // ---- AT-20 redirect (with reason) there and back
   await setActor(page, 'U-MAC');
   await page.click(`${t('more-B05')} summary`);
-  await page.selectOption(t('redirect-to-B05'), 'U-OTHER');
-  await page.fill(t('note-B05'), 'ลองส่งให้คนนอกขอบเขต');
-  const redirErr = await clickExpectError(page, 'redirect-B05');
-  check('AT-20', 'ส่งต่อให้คนที่ไม่มีบทบาทในขอบเขตถูกปฏิเสธ', /ไม่มีบทบาท/.test(redirErr), redirErr);
   await page.click(`${t('reroute-box-B05')} summary`);
   await page.selectOption(t('reroute-to-B05'), 'U-OTHER');
-  check('AT-20', 'เปลี่ยนผู้จ่ายงานในการ์ด: เลือกคนที่ไม่มีอำนาจ ปุ่มยืนยันถูกปิดพร้อมเหตุผล', (await page.locator(t('reroute-B05')).isDisabled()) && /ไม่มีบทบาท/.test(await page.textContent(t('reroute-block-B05'))));
+  check('AT-20', 'ผู้นัดประชุมกำหนดผู้จ่ายงานเป็นใครก็ได้ (เลือกคนที่ไม่มีบทบาทในขอบเขต ปุ่มยังกดได้)', !(await page.locator(t('reroute-B05')).isDisabled()) && (await text(page, 'reroute-block-B05')) === '');
+  const pB05 = await P('B05');
+  check('AT-20', 'ผู้จ่ายงานที่ไม่ใช่ผู้นัดประชุม ส่งต่อให้คนที่ไม่มีบทบาทไม่ได้ (backend ปฏิเสธ)', (await apiPost(page, `proposals/${pB05.id}/redirect`, 'U-PM', { revision: pB05.revision, toPersonId: 'U-OTHER', reason: 'ลองส่งให้คนนอกขอบเขต' })).status === 422);
   await page.fill(t('reroute-q-B05'), 'U-CHAIR');
   await page.selectOption(t('reroute-to-B05'), 'U-CHAIR');
   await page.fill(t('reroute-why-B05'), 'หัวหน้าประชุมขอดูก่อน');
@@ -623,6 +621,20 @@ async function desktop(browser) {
   await nav(page, 'home');
   check('ADM', 'หัวหน้าเห็นงานที่รับต่อพร้อมป้าย “งานของพนักงานที่ลาออก” และเห็นงานของลูกทีม', (await count(page, `${t('home-work')} ${t('inherited-chip')}`)) === artOpen.length && (await count(page, t('home-team'))) === 1 && /งานของพนักงานที่ลาออก: /.test(await text(page, 'inherited-chip')));
   await shot(page, '14-inherited');
+  // ---- facilitator names the delegator for an item nobody had authority over
+  const stuck = (await detail()).proposals.find((p) => p.state === 'pending_routing' || p.state === 'pending_clarification');
+  if (stuck) {
+    const sk = stuck.draftKey;
+    await setActor(page, 'U-MAC');
+    await nav(page, `inbox/${mtg.id}`);
+    const wasOpen = stuck.state === 'pending_routing' ? await page.locator(t(`reroute-box-${sk}`)).evaluate((el) => el.open) : true;
+    if (!(await page.locator(t(`reroute-box-${sk}`)).evaluate((el) => el.open))) await page.click(`${t(`reroute-box-${sk}`)} summary`);
+    await page.selectOption(t(`reroute-to-${sk}`), 'U-IT04');
+    await click(page, `reroute-${sk}`);
+    const now = await P(sk);
+    const mine = (await page.evaluate(async (id) => (await fetch(`/api/meetings/${id}`, { headers: { 'X-Demo-Actor': 'U-IT04' } })).json(), mtg.id)).proposals.find((x) => x.draftKey === sk);
+    check('FAC', 'ผู้นัดประชุมกำหนดผู้จ่ายงานให้รายการที่ไม่มีผู้มีอำนาจ แล้วคนนั้นกำหนดผู้รับผิดชอบงาน/วันส่งได้', wasOpen && now.reviewerId === 'U-IT04' && now.state !== 'pending_routing' && mine.permissions.canAssign === true, `${sk} ${now.state}`);
+  } else check('FAC', 'ผู้นัดประชุมกำหนดผู้จ่ายงานให้รายการที่ไม่มีผู้มีอำนาจ', false, 'ไม่มีรายการค้างให้ทดสอบ');
   await nav(page, 'import');
   const needTick = await clickExpectError(page, 'reset-demo');
   check('AT-23', 'ล้างข้อมูลเดโมต้องติ๊กยืนยันก่อน และระบุชัดว่าเป็นฐานเดโม', /ติ๊กยืนยัน/.test(needTick) && (await apiGet(page, 'ref')).demo.database_kind === 'demo-sandbox');

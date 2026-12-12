@@ -9,6 +9,7 @@ export const OPEN_STATES = ['pending_routing', 'pending_clarification', 'pending
 const REQUEST_KINDS = ['create_routine_request', 'change_routine_request', 'change_process_request'];
 
 export const ROLE_LABEL = {
+  facilitator_assigned: 'ผู้นัดประชุมกำหนดให้เป็นผู้จ่ายงาน',
   meeting_owner: 'Meeting Owner', mac: 'ผู้นัดประชุม (Facilitator)', decision_owner: 'Decision Owner',
   project_owner: 'Project Owner', department_manager: 'Department Manager', process_owner: 'Process Owner',
   kpi_authority: 'KPI Approval Authority', project_approval: 'Project Approval Authority',
@@ -71,8 +72,12 @@ export function authorityOptions(p) {
   }
 }
 
+/** The facilitator may name a delegator for one proposal; that person then has authority for that proposal only. */
+export const assignedDelegator = (p) => (p.field_sources?.assignedDelegator?.to && p.field_sources.assignedDelegator.to === p.reviewer_id ? p.reviewer_id : null);
+
 export function hasAuthority(db, meeting, p, actorId) {
   if (!actorId) return false;
+  if (assignedDelegator(p) === actorId) return true;
   if (p.kind === 'record_idea' || p.kind === 'no_action') {
     return isCoordinator(db, meeting, actorId) || isMeetingOwner(db, meeting, actorId);
   }
@@ -174,7 +179,7 @@ export const REASON_TEXT = {
   needs_clarification: 'ต้องถามรายละเอียดเพิ่ม',
   source_revised: 'transcript ต้นทางถูกแก้ไขหลังสร้างข้อเสนอนี้ ต้องตรวจทานใหม่ก่อน',
   kpi_current_mismatch: 'ค่าเป้าหมายปัจจุบันในข้อความไม่ตรงกับข้อมูลที่บันทึกไว้',
-  authority_unresolved: 'ยังไม่มีผู้มีอำนาจรับเรื่อง',
+  authority_unresolved: 'ยังไม่มีผู้จ่ายงาน (ผู้นัดประชุมต้องกำหนด)',
 };
 
 /** Reasons that block confirmation. Recomputed from the proposal's current fields after every change. */

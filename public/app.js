@@ -289,9 +289,10 @@ function actionsFor(p, perm, k) {
     const ok = new Set(p.redirectTargets || []);
     const q = h('input', { type: 'text', tid: `reroute-q-${k}`, placeholder: 'พิมพ์ชื่อ รหัส หรือหน่วยงานเพื่อค้นหา' });
     const sel = h('select', { tid: `reroute-to-${k}` });
-    const why = h('input', { type: 'text', tid: `reroute-why-${k}`, value: 'แก้ผู้จ่ายงานหลังนำเข้าประชุม' });
+    const fresh = !p.reviewerId || p.state === 'pending_routing';
+    const why = h('input', { type: 'text', tid: `reroute-why-${k}`, value: fresh ? 'ผู้นัดประชุมกำหนดผู้จ่ายงาน' : 'แก้ผู้จ่ายงานหลังนำเข้าประชุม' });
     const warn = h('div', { class: 'block', tid: `reroute-block-${k}` });
-    const btn = h('button', { class: 'ghost', tid: `reroute-${k}`, disabled: '', onclick: () => post('redirect', { toPersonId: sel.value, reason: why.value }, 'เปลี่ยนผู้จ่ายงานแล้ว ผู้จ่ายงานใหม่ต้องตรวจอีกครั้ง') }, 'ยืนยันเปลี่ยนผู้จ่ายงาน');
+    const btn = h('button', { class: 'ghost', tid: `reroute-${k}`, disabled: '', onclick: () => post('redirect', { toPersonId: sel.value, reason: why.value }, 'กำหนดผู้จ่ายงานแล้ว ผู้จ่ายงานต้องระบุผู้รับผิดชอบงาน วันส่ง แล้วกดยืนยัน') }, fresh ? 'กำหนดผู้จ่ายงาน' : 'ยืนยันเปลี่ยนผู้จ่ายงาน');
     const check = () => {
       const bad = sel.value && !ok.has(sel.value);
       const noWhy = why.value.trim().length < 3;
@@ -303,13 +304,13 @@ function actionsFor(p, perm, k) {
       const t = q.value.trim().toLowerCase();
       const list = S.ref.people.filter((x) => x.id !== p.reviewerId && (x.id === cur || !t || personLabel(x).toLowerCase().includes(t)));
       sel.replaceChildren(opt('', '(เลือกผู้จ่ายงานใหม่)'),
-        ...list.filter((x) => ok.has(x.id)).map((x) => opt(x.id, `${personLabel(x)} · รับเรื่องนี้ได้`, x.id === cur)),
+        ...list.filter((x) => ok.has(x.id)).map((x) => opt(x.id, personLabel(x), x.id === cur)),
         ...list.filter((x) => !ok.has(x.id)).map((x) => opt(x.id, `${personLabel(x)} · ไม่มีอำนาจรับเรื่องนี้`, x.id === cur)));
       check();
     };
     q.addEventListener('input', fill); sel.addEventListener('change', check); why.addEventListener('input', check);
     fill();
-    put(box, h('details', { tid: `reroute-box-${k}` }, h('summary', null, `เปลี่ยนผู้จ่ายงาน (ตอนนี้: ${p.reviewerName || 'ยังไม่มี'})`),
+    put(box, h('details', { tid: `reroute-box-${k}`, open: fresh || null }, h('summary', null, fresh ? 'กำหนดผู้จ่ายงาน (Delegator) — ยังไม่มี' : `เปลี่ยนผู้จ่ายงาน (ตอนนี้: ${p.reviewerName || 'ยังไม่มี'})`),
       h('div', { class: 'grid' }, h('label', { class: 'field' }, 'ค้นหา', q), h('label', { class: 'field' }, 'ผู้จ่ายงานใหม่', sel), h('label', { class: 'field' }, 'เหตุผล', why)),
       h('div', { class: 'row btns' }, btn), warn));
   }

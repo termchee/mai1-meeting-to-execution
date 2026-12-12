@@ -4,7 +4,7 @@ import { pj } from './db.js';
 import { resolveDue, meetingLocalDate } from './dates.js';
 import { similarity } from './text.js';
 import { blankProposal, orgWithin } from './store.js';
-import { KINDS, routeProposal, computeReasons } from './route.js';
+import { KINDS, OPEN_STATES, assignedDelegator, routeProposal, computeReasons } from './route.js';
 
 const SIMILAR = 0.6;
 const WORK_STATUS = ['todo', 'in_progress', 'blocked', 'done'];
@@ -202,7 +202,10 @@ export function setTarget(db, p, w) {
 
 /** Re-runs routing and blocking reasons. Call after any change to kind, scope or target. */
 export function finalize(db, meeting, p, { reroute = true } = {}) {
-  if (reroute) Object.assign(p, routeProposal(db, meeting, p));
+  if (assignedDelegator(p)) {
+    // A delegator named by the facilitator keeps the item through later edits.
+    if (OPEN_STATES.includes(p.state)) p.state = p.kind === 'ask_clarification' ? 'pending_clarification' : 'pending_review';
+  } else if (reroute) Object.assign(p, routeProposal(db, meeting, p));
   p.pending_reasons = computeReasons(p);
   return p;
 }
