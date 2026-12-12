@@ -470,3 +470,22 @@ test('the facilitator names any delegator; that person sets executor and due dat
   assert.ok(out);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_event WHERE action = 'redirect' AND proposal_id = ?").get(b.id).n, 1);
 });
+
+test('upload: anyone may upload but must name the facilitator, who is told in-app and can then name delegators', async () => {
+  const { ingest } = await import('../src/ingest.js');
+  const db = freshDb();
+  const meta = { title: 'ประชุมทดสอบผู้นัดประชุม', occurredAt: '2026-12-09T10:00:00+07:00', orgUnitId: 'O-DTY' };
+  const text = 'S01 | 00:00:01 | ช่างเอก: ขอให้ตรวจเครื่องอัดลมก่อนวันศุกร์';
+  assert.equal(caught(() => ingest(db, { sourceType: 'paste', text, meta }, 'U-MECH'))?.code, 'no_facilitator');
+  assert.equal(count(db, 'meeting'), 0);
+  const r = ingest(db, { sourceType: 'paste', text, meta: { ...meta, coordinatorId: 'U-IT04' } }, 'U-MECH');
+  const m = db.prepare('SELECT * FROM meeting WHERE id = ?').get(r.meetingId);
+  assert.equal(m.coordinator_id, 'U-IT04');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM notification WHERE person_id = 'U-IT04' AND kind = 'facilitator_named'").get().n, 1);
+  // The uploader gets no say over delegation; the facilitator does.
+  assert.equal(caught(() => review.manualDraft(db, r.meetingId, 'U-MECH', { kind: 'create_task', title: 'ตรวจเครื่องอัดลม', segKeys: ['S01'] }))?.status, 403);
+  const p = review.manualDraft(db, r.meetingId, 'U-IT04', { kind: 'create_task', title: 'ตรวจเครื่องอัดลม', segKeys: ['S01'] });
+  assert.equal(caught(() => review.redirect(db, p.id, p.revision, 'U-MECH', { toPersonId: 'U-MECH' }))?.status, 403);
+  const q = review.redirect(db, p.id, p.revision, 'U-IT04', { toPersonId: 'U-HEAD' });
+  assert.deepEqual([q.reviewer_id, q.state], ['U-HEAD', 'pending_review']);
+});

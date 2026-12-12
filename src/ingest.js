@@ -1,6 +1,6 @@
 // Ingestion adapter for the demo: fixture or pasted text → meeting, revision, segments, proposals.
 // Transcript text is data only. It is parsed, hashed and stored; it is never executed or followed.
-import { AppError, audit, nextId, nowIso, tx } from './db.js';
+import { AppError, audit, nextId, notify, nowIso, tx } from './db.js';
 import { FIXTURES } from './fixtures.js';
 import { mockExtractor } from './extract.js';
 import { NORMALIZE_METHOD, normalizeTranscript, sha256 } from './text.js';
@@ -78,6 +78,8 @@ export function prepareImport(db, input, actorId) {
     if (input.text.length > LIMITS.chars) throw new AppError(413, 'too_large', `ข้อความยาวเกิน ${LIMITS.chars} ตัวอักษร`);
     text = input.text;
     meta = checkMeta(db, input.meta);
+    // Whoever uploads names the facilitator; the facilitator then decides who delegates each item.
+    if (!meta.coordinatorId) throw new AppError(422, 'no_facilitator', 'ต้องเลือกผู้นัดประชุม (Facilitator) ก่อนนำเข้า');
     sourceType = 'paste';
   } else throw new AppError(422, 'bad_source', 'ชนิดแหล่งข้อมูลไม่รองรับ');
 
@@ -168,6 +170,9 @@ export function ingest(db, input, actorId, extraction = null) {
       actorId, action: 'import', result: revised ? 'new_revision' : 'ok', entityType: 'meeting_revision', entityId: revId,
       note: `segments=${segs.length} proposals=${created} dropped=${dropped.length} extractor=${ex.extractor}`,
     });
+    if (sourceType === 'paste' && meeting.coordinator_id && meeting.coordinator_id !== actorId) {
+      notify(db, meeting.coordinator_id, 'facilitator_named', null, `${getPerson(db, actorId).display_name} นำเข้า “${meeting.title}” และระบุคุณเป็นผู้นัดประชุม มี ${created} รายการรอคุณกำหนดผู้จ่ายงาน`);
+    }
     return {
       duplicate: false, revised, meetingId: meeting.id, revisionId: revId, revision: revNo, created, dropped,
       note: revised ? 'เป็นฉบับแก้ไขของการประชุมเดิม: ติดธงให้ตรวจทานใหม่ งานที่บันทึกแล้วไม่ถูกแก้อัตโนมัติ' : ex.note,

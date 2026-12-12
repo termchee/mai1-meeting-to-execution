@@ -366,7 +366,7 @@ async function viewImport() {
     autofill({ fileName: picked.name, fileModified: picked.lastModified });
   } });
   const owner = people('paste-owner', 'เจ้าของการประชุม');
-  const coord = people('paste-coordinator', 'ผู้นัดประชุม (Facilitator)');
+  const coord = h('label', { class: 'field' }, 'ผู้นัดประชุม (Facilitator) * — คนนี้จะเป็นผู้กำหนดว่าใครจ่ายงานแต่ละรายการ', h('select', { tid: 'paste-coordinator' }, opt('', '(เลือกผู้นัดประชุม)'), S.ref.people.map((p) => opt(p.id, personLabel(p)))));
   // Fills only fields the user has left empty, marks them, and says where each guess came from.
   const autoNote = h('div', { class: 'mute small', tid: 'paste-autofill-note' });
   const FIELD_NAME = { title: 'ชื่อการประชุม', date: 'วันประชุม', time: 'เวลา', projectId: 'โปรเจกต์', orgUnitId: 'หน่วยงาน', seriesId: 'ชุดการประชุม', ownerId: 'เจ้าของการประชุม', coordinatorId: 'ผู้นัดประชุม' };
@@ -410,6 +410,7 @@ async function viewImport() {
       h('div', { class: 'row btns' }, h('button', { class: 'ghost', tid: 'paste-autofill', onclick: () => autofill() }, 'เติมช่องด้านบนจากบันทึกให้อัตโนมัติ')), autoNote,
       h('div', { class: 'row btns' }, h('button', { tid: 'paste-submit', onclick: () => {
         if (!f.date.value || !f.time.value) return flash('ต้องระบุวันและเวลาประชุม', true);
+        if (!coord.querySelector('select').value) { coord.querySelector('select').focus(); return flash('ต้องเลือกผู้นัดประชุม (Facilitator) ก่อนนำเข้า', true); }
         return doImport({ sourceType: 'paste', text: f.text.value, meta: {
           title: f.title.value, occurredAt: `${f.date.value}T${f.time.value}:00+07:00`, projectId: f.project.value, orgUnitId: f.org.value, seriesId: f.series.value,
           ownerId: owner.querySelector('select').value, coordinatorId: coord.querySelector('select').value, sourceKey: f.sourceKey.value } });

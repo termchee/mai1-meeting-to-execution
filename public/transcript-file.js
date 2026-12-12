@@ -100,7 +100,6 @@ export function suggestMeta({ text = '', fileName = '', fileModified = null, now
 
   const me = (ref?.people || []).find((p) => p.id === actorId);
   if (me) {
-    set('coordinatorId', me.id, 'คือผู้ใช้ที่กำลังนำเข้า');
     const series = [...new Set(me.roles.filter((r) => r.scopeType === 'series').map((r) => r.scopeId))];
     if (series.length === 1) set('seriesId', series[0], `ชุดการประชุมที่ ${me.name} ดูแล`);
   }
