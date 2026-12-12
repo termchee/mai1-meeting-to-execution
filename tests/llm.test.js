@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FIXTURES } from '../src/fixtures.js';
 import { ingest, prepareImport } from '../src/ingest.js';
-import { createLiveExtractor, createQwenExtractor, createTeam, createVerifier, createExtractor, liveConfig, toDrafts, toReview, DRAFT_SCHEMA, SYSTEM_PROMPT, VERIFIER_PROMPT } from '../src/llm.js';
+import { createLiveExtractor, createQwenExtractor, createTeam, createChunked, createVerifier, createExtractor, liveConfig, toDrafts, toReview, DRAFT_SCHEMA, SYSTEM_PROMPT, VERIFIER_PROMPT } from '../src/llm.js';
 import { createServer } from '../src/server.js';
 import { count, freshDb, prop, work } from './helpers/util.js';
 
@@ -289,4 +289,25 @@ test('LLM-12 verifier output is filtered, and the pair is the default on the Qwe
   assert.equal(liveConfig({ ANTHROPIC_API_KEY: 'x' }).verifierModel, null);
   assert.equal(createExtractor(liveConfig({ DASHSCOPE_API_KEY: 'x' }), { DASHSCOPE_API_KEY: 'x' }).name, 'qwen:qwen4-max+verify:deepseek-v4-pro');
   assert.equal(createExtractor(liveConfig({ DASHSCOPE_API_KEY: 'x', MAI1_VERIFIER: 'off' }), { DASHSCOPE_API_KEY: 'x' }).name, 'qwen:qwen4-max');
+});
+
+test('long transcripts are read in parts, and a part whose answer is cut off is halved', async () => {
+  const segs = Array.from({ length: 130 }, (_, i) => ({ seg_key: `S${i + 1}`, speaker_label: 'ก', text: `งาน ${i + 1}` }));
+  const calls = [];
+  const inner = {
+    name: 'fake', model: 'fake-model',
+    async extract({ hash, segments }) {
+      calls.push(segments.length);
+      if (segments.length > 40) { const e = new Error('cut'); e.code = 'llm_truncated'; throw e; }
+      return { extractor: 'fake', hash, raw: '{}', usage: { inputTokens: 10, outputTokens: 5, ms: 1 }, note: 'n',
+        drafts: [{ key: segments[0].seg_key, kind: 'create_task', title: 't', evidence: [{ seg: segments[0].seg_key, quote: segments[0].text }] }] };
+    },
+  };
+  const out = await createChunked(inner, { size: 60 }).extract({ hash: 'h', meeting: {}, segments: segs });
+  assert.equal(out.hash, 'h');
+  assert.deepEqual(out.drafts.map((d) => d.key), ['S1', 'S31', 'S61', 'S91', 'S121']);
+  assert.equal(out.usage.inputTokens, 50);
+  assert.match(out.note, /130 บรรทัด/);
+  const short = await createChunked(inner, { size: 60 }).extract({ hash: 'h', meeting: {}, segments: segs.slice(0, 20) });
+  assert.equal(short.note, 'n');
 });

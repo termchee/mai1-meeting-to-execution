@@ -183,8 +183,8 @@ export function liveConfig(env = process.env) {
 export function createExtractor(cfg, env = process.env, { systemPrompt } = {}) {
   if (cfg.provider !== 'qwen') return createLiveExtractor({ model: cfg.model });
   const extractor = createQwenExtractor({ model: cfg.model, baseUrl: cfg.baseUrl, thinking: cfg.thinking, apiKey: env.DASHSCOPE_API_KEY, systemPrompt });
-  if (!cfg.verifierModel) return extractor;
-  return createTeam({ extractor, verifier: createVerifier({ model: cfg.verifierModel, baseUrl: cfg.baseUrl, apiKey: env.DASHSCOPE_API_KEY }) });
+  if (!cfg.verifierModel) return createChunked(extractor);
+  return createChunked(createTeam({ extractor, verifier: createVerifier({ model: cfg.verifierModel, baseUrl: cfg.baseUrl, apiKey: env.DASHSCOPE_API_KEY }) }));
 }
 
 function finish({ label, model, hash, text, usage, started }) {
@@ -377,6 +377,64 @@ export function createTeam({ extractor, verifier }) {
       for (const d of second.drafts) { const o = review.objections.find((x) => x.key === d.key); if (o) d.reviewNote = o.issue; }
       second.usage = { inputTokens: sum(sum(first.usage.inputTokens, second.usage.inputTokens), review.usage.in), outputTokens: sum(sum(first.usage.outputTokens, second.usage.outputTokens), review.usage.out), ms: first.usage.ms + review.ms + second.usage.ms };
       return out(second, `AI ผู้ตรวจ (${review.model}) ทักท้วง ${review.objections.length} ร่าง และชี้จุดที่อาจตกหล่น ${review.missed.length} จุด → ผู้ร่างทบทวนแล้ว 1 รอบ (รอบแรก ${first.drafts.length} ร่าง)`);
+    },
+  };
+}
+
+/**
+ * Long transcripts: one call cannot return every draft inside the model's output limit, so the transcript is cut
+ * into consecutive parts, each part goes through `inner` on its own (a few at a time), and the drafts are joined.
+ * A part whose answer is still cut off is halved and tried again. Each part is read without the others, so a
+ * correction made much later in the meeting may not reach an earlier part; the note tells the reviewer that.
+ */
+export function createChunked(inner, { size = 60, concurrency = 4, maxDrafts = 150 } = {}) {
+  async function part(args, segments, depth = 0) {
+    try {
+      return [await inner.extract({ ...args, segments })];
+    } catch (e) {
+      if (e?.code !== 'llm_truncated' || segments.length < 8 || depth >= 3) throw e;
+      const mid = Math.ceil(segments.length / 2);
+      const halves = await Promise.all([part(args, segments.slice(0, mid), depth + 1), part(args, segments.slice(mid), depth + 1)]);
+      return halves.flat();
+    }
+  }
+  return {
+    name: inner.name,
+    model: inner.model,
+    verifierModel: inner.verifierModel,
+    async extract(args) {
+      const started = Date.now();
+      const all = args.segments;
+      const chunks = [];
+      for (let i = 0; i < all.length; i += size) chunks.push(all.slice(i, i + size));
+      const results = new Array(chunks.length);
+      let next = 0;
+      const worker = async () => { while (next < chunks.length) { const i = next++; results[i] = await part(args, chunks[i]); } };
+      await Promise.all(Array.from({ length: Math.min(concurrency, chunks.length) }, worker));
+      const parts = results.flat();
+      if (parts.length === 1) return parts[0];
+      const seen = new Set();
+      const drafts = [];
+      for (const d of parts.flatMap((p) => p.drafts)) {
+        if (drafts.length >= maxDrafts) break;
+        let key = d.key;
+        while (seen.has(key)) key = `${d.key.slice(0, 15)}-${drafts.length + 1}`;
+        seen.add(key);
+        drafts.push(key === d.key ? d : { ...d, key });
+      }
+      const total = (f) => parts.reduce((a, p) => sum(a, f(p)), 0);
+      const usage = { inputTokens: total((p) => p.usage?.inputTokens), outputTokens: total((p) => p.usage?.outputTokens), ms: Date.now() - started };
+      const ag = parts.map((p) => p.agents).filter(Boolean);
+      const agents = ag.length ? {
+        verifier: ag[0].verifier, checked: ag.reduce((a, x) => a + x.checked, 0), objections: ag.reduce((a, x) => a + x.objections, 0),
+        missed: ag.reduce((a, x) => a + x.missed, 0), revised: ag.some((x) => x.revised), error: ag.find((x) => x.error)?.error || null,
+      } : undefined;
+      const failed = ag.filter((x) => x.error).length;
+      const review = agents ? ` | AI ผู้ตรวจ (${agents.verifier}) อ่านทวน ${agents.checked} ร่าง ทักท้วง ${agents.objections} ร่าง ชี้จุดที่อาจตกหล่น ${agents.missed} จุด${failed ? ` · มี ${failed} ช่วงที่ไม่ได้ตรวจซ้ำหรือแก้ไม่สำเร็จ` : ''}` : '';
+      return {
+        extractor: parts[0].extractor, drafts, raw: parts.map((p) => p.raw).join('\n'), hash: args.hash, usage, ...(agents ? { agents } : {}),
+        note: `สกัดด้วย AI จริง (${inner.model}) บันทึกยาว ${all.length} บรรทัด จึงแบ่งอ่านเป็น ${parts.length} ช่วง ได้ร่าง ${drafts.length} รายการ · input ${usage.inputTokens ?? '?'} / output ${usage.outputTokens ?? '?'} tokens · ${(usage.ms / 1000).toFixed(1)} วินาที · แต่ละช่วงอ่านแยกกัน การแก้คำพูดข้ามช่วงอาจไม่ถูกนำมารวม · ทุกรายการต้องให้คนตรวจก่อนบันทึก${review}`,
+      };
     },
   };
 }
