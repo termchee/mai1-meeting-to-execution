@@ -6,6 +6,10 @@ const KIND = {
   change_kpi_target_request: 'คำขอเปลี่ยนเป้า KPI', create_project_request: 'คำขอเปิดโปรเจกต์', record_decision: 'ข้อตกลง',
   record_idea: 'ไอเดีย', ask_clarification: 'ต้องถามเพิ่ม', no_action: 'ไม่ต้องทำอะไร',
 };
+// What people see on a card: seven plain labels instead of twelve system kinds.
+const KIND_SHORT = { create_task: 'งานใหม่', update_task: 'แก้งานเดิม', update_routine_occurrence: 'แก้งานเดิม', create_routine_request: 'คำขอเปลี่ยนแปลง', change_routine_request: 'คำขอเปลี่ยนแปลง',
+  change_process_request: 'คำขอเปลี่ยนแปลง', change_kpi_target_request: 'คำขอเปลี่ยนแปลง', create_project_request: 'คำขอเปลี่ยนแปลง', record_decision: 'ข้อตกลง', record_idea: 'ไอเดีย', ask_clarification: 'ต้องถามเพิ่ม', no_action: 'ไม่ต้องทำอะไร' };
+const KIND_GROUP = (k) => (['create_task', 'update_task', 'update_routine_occurrence'].includes(k) ? 'งาน' : k === 'record_decision' ? 'ข้อตกลง' : 'อื่น ๆ');
 const STATE = {
   pending_review: ['รอผู้มีอำนาจตรวจ', 'warn'], pending_routing: ['รอผู้นำประชุมกำหนดผู้จ่ายงาน', 'bad'], pending_clarification: ['รอถามเพิ่ม', 'bad'],
   approved_and_applied: ['บันทึกแล้ว', 'ok'], rejected: ['ปฏิเสธ', 'bad'], deferred: ['พักไว้', 'hold'],
@@ -34,7 +38,7 @@ const MORE_TABS = ['context', 'followup', 'audit', 'admin'];
 const TABS = [['home', 'รอฉันทำ'], ['import', 'นำเข้าประชุม'], ['inbox', 'ข้อเสนอจากประชุม'], ['queue', 'รอฉันตรวจ'], ['work', 'งาน'], ['context', 'เป้าหมาย & KPI'], ['followup', 'ติดตาม'], ['audit', 'ประวัติ'], ['admin', 'ผู้ดูแลระบบ']];
 
 const main = document.getElementById('main');
-const S = { ref: null, actor: null, inboxFilter: 'all', keys: new Map(), workMode: 'list', calMonth: null };
+const S = { ref: null, actor: null, cardMode: 'compact', openCards: new Set(), inboxFilter: 'all', keys: new Map(), workMode: 'list', calMonth: null };
 
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -163,7 +167,12 @@ function proposalCard(p) {
   const wait = p.state === 'pending_routing' ? [p.facilitatorId, fac, 'เลือกผู้จ่ายงาน']
     : p.state === 'pending_clarification' ? [p.reviewerId || p.facilitatorId, p.reviewerName || fac, 'ตอบคำถามและระบุประเภท/ขอบเขต']
       : p.state === 'pending_review' ? [p.reviewerId, p.reviewerName || 'ผู้จ่ายงาน', ready ? 'ตรวจแล้วกดยืนยัน' : 'ใส่ผู้รับผิดชอบงานและวันส่ง แล้วกดยืนยัน'] : null;
-  const waitLine = wait ? h('div', { class: `waiting${wait[0] === S.actor ? ' me' : ''}`, tid: `waiting-${k}`, 'data-who': wait[0] || '' }, wait[0] === S.actor ? `รอคุณ: ${wait[2]}` : `รอ ${wait[1]}: ${wait[2]}`) : null;
+  // One line with the three things people look for; the rest of the card is folded unless it is this person's turn.
+  const isTask = p.kind === 'create_task' || p.kind === 'update_task' || p.kind === 'update_routine_occurrence';
+  const sumOwner = p.kind === 'create_task' ? (p.ownerName && p.ownerId ? p.ownerName : 'ยังไม่มีคนทำ') : p.target?.ownerName || '';
+  const sumDue = p.kind === 'create_task' ? (p.noDeadline ? 'ไม่มีกำหนดส่ง' : p.dueDate ? `ส่ง ${shortDate(p.dueDate)}` : 'ยังไม่มีวันส่ง') : (p.patch?.dueDate ? `ส่ง ${shortDate(p.patch.dueDate)}` : '');
+  const summaryLine = h('div', { class: 'sumline keep mute small', tid: `sum-${k}` }, [isTask ? sumOwner : '', isTask ? sumDue : '', p.reviewerName && p.state !== 'pending_routing' ? `ผู้จ่ายงาน ${p.reviewerName}` : ''].filter(Boolean).join(' · '));
+  const waitLine = wait ? h('div', { class: `waiting keep${wait[0] === S.actor ? ' me' : ''}`, tid: `waiting-${k}`, 'data-who': wait[0] || '' }, wait[0] === S.actor ? `รอคุณ: ${wait[2]}` : `รอ ${wait[1]}: ${wait[2]}`) : null;
 
   if (p.target) add('งานเดิมที่จะแก้', h('a', { class: 'link', href: p.target.type ? `#work/${p.target.id}` : '#context' }, p.target.id), ` ${p.target.title}`, p.target.version ? h('span', { class: 'mute small' }, ` · เวอร์ชัน ${p.target.version}${p.target.ownerName ? ` · เจ้าของ ${p.target.ownerName} (ไม่เปลี่ยน)` : ''}`) : null);
   else if (p.notes.target) add('งานเดิมที่จะแก้', h('span', { class: 'block' }, p.notes.target));
@@ -186,9 +195,10 @@ function proposalCard(p) {
   addMore('ทำไมส่งให้คนนี้', th(p.routingReason), h('span', { class: 'mute small' }, ` · กฎ ${p.routingRule}`));
 
   const card = h('section', { class: `card ${cls}`, tid: `proposal-${k}`, 'data-state': p.state, 'data-reviewer': p.reviewerId || '', 'data-kind': p.kind },
-    h('div', { class: 'row' }, chip(KIND[p.kind] || p.kind, 'kind'), chip(stText, stCls), chip(p.origin === 'manual' ? 'สร้างด้วยมือ' : `AI Auto-generated${String(p.state).startsWith('pending') ? ' · รอคนยืนยัน' : ''}`, 'mock'), h('span', { class: 'mute small' }, k)),
-    h('h3', { tid: `title-${k}` }, p.title),
+    h('div', { class: 'row keep' }, h('span', { class: 'chip kind', title: KIND[p.kind] || p.kind }, KIND_SHORT[p.kind] || p.kind), chip(stText, stCls), chip(p.origin === 'manual' ? 'สร้างด้วยมือ' : `AI Auto-generated${String(p.state).startsWith('pending') ? ' · รอคนยืนยัน' : ''}`, 'mock'), h('span', { class: 'mute small' }, k)),
+    h('h3', { class: 'keep', tid: `title-${k}` }, p.title),
     waitLine,
+    summaryLine,
     evidenceBlock(p.evidence),
     p.diff.map((d) => h('div', { class: 'diff', tid: `diff-${k}` }, `${d.label}: `, h('span', { class: 'from' }, d.field === 'dueDate' ? fmtDate(d.from) : String(d.from ?? '-')), ' → ', h('span', { class: 'to' }, d.field === 'dueDate' ? fmtDate(d.to) : String(d.to)))),
     h('dl', { class: 'kv' }, kv),
@@ -204,7 +214,7 @@ function proposalCard(p) {
   );
 
   if (p.state === 'approved_and_applied') {
-    put(card, h('div', { class: 'row', tid: `result-${k}` }, chip('บันทึกแล้ว', 'ok'),
+    put(card, h('div', { class: 'row keep', tid: `result-${k}` }, chip('บันทึกแล้ว', 'ok'),
       p.resultType === 'work_item' ? h('a', { class: 'link', href: `#work/${p.resultId}` }, `งาน ${p.resultId}`) : h('a', { class: 'link', href: '#followup' }, `${RESULT_TYPE[p.resultType] || p.resultType} ${p.resultId ?? ''}`),
       h('span', { class: 'mute small' }, `โดย ${p.decidedBy} · ${fmtTime(p.decidedAt)} · ใบรับ ${p.receipt?.id}`)));
   } else if (!p.state.startsWith('pending')) {
@@ -226,6 +236,18 @@ function proposalCard(p) {
     };
     hook(`reroute-box-${k}`, ['delegator'], `chg-delegator-${k}`, [`reroute-q-${k}`]);
     hook(`assign-${k}`, ['owner', 'due'], `chg-assign-${k}`, [`owner-q-${k}`, `due-${k}`]);
+  }
+  const myTurn = wait && wait[0] === S.actor;
+  const full = S.cardMode === 'full' || myTurn || S.openCards.has(p.id);
+  if (!full) card.classList.add('compact');
+  if (S.cardMode !== 'full' && !myTurn) {
+    const tog = h('button', { class: 'linkbtn keep', type: 'button', tid: `toggle-${k}`, 'aria-expanded': String(full), onclick: () => {
+      const open = card.classList.toggle('compact') === false;
+      if (open) S.openCards.add(p.id); else S.openCards.delete(p.id);
+      tog.textContent = open ? 'ย่อ' : 'ดูรายละเอียด';
+      tog.setAttribute('aria-expanded', String(open));
+    } }, full ? 'ย่อ' : 'ดูรายละเอียด');
+    summaryLine.after(tog);
   }
   return card;
 }
@@ -468,7 +490,7 @@ async function viewInbox(arg) {
   const m = await api(`meetings/${id}`);
   const last = m.revisions.at(-1);
   const byKind = {};
-  for (const p of m.proposals) byKind[p.kind] = (byKind[p.kind] || 0) + 1;
+  for (const p of m.proposals) byKind[KIND_GROUP(p.kind)] = (byKind[KIND_GROUP(p.kind)] || 0) + 1;
   const FILTERS = { all: ['ทั้งหมด', () => true], ask: ['ต้องถามเพิ่ม/รอระบุ', (p) => p.state === 'pending_routing' || p.state === 'pending_clarification' || p.reasons.length > 0],
     review: ['รอผู้มีอำนาจตรวจ', (p) => p.state === 'pending_review'], done: ['บันทึกแล้ว', (p) => p.state === 'approved_and_applied'], closed: ['ปฏิเสธ/พักไว้', (p) => p.state === 'rejected' || p.state === 'deferred'] };
   const shown = m.proposals.filter(FILTERS[S.inboxFilter][1]);
@@ -532,7 +554,7 @@ async function viewInbox(arg) {
       h('label', { class: 'field' }, 'การประชุม', h('select', { tid: 'meeting-select', onchange: (e) => go(`inbox/${e.target.value}`) }, meetings.map((x) => opt(x.id, `${x.id} ${x.title}`, x.id === id)))),
       h('div', { class: 'mute' }, `${fmtTime(m.occurredAt)} · เจ้าของ ${m.ownerName ?? '-'} · ผู้นำประชุม ${m.coordinatorName ?? '-'}${m.projectId ? ` · โปรเจกต์ ${m.projectId}` : ''}`),
       last.importState !== 'imported' ? h('div', { class: 'row' }, chip(last.importState === 'revised_needs_review' ? 'ฉบับแก้ไข ต้องตรวจทานใหม่' : last.importState, 'bad')) : null,
-      h('div', { class: 'row', tid: 'kind-counts' }, Object.entries(byKind).map(([kd, n]) => chip(`${KIND[kd]} ${n}`, 'kind'))),
+      h('div', { class: 'row', tid: 'kind-counts' }, Object.entries(byKind).map(([kd, n]) => chip(`${kd} ${n}`, 'kind'))),
       h('div', { class: 'row', tid: 'state-counts' }, Object.entries(m.counts).map(([st, n]) => chip(`${STATE[st]?.[0] || st} ${n}`, STATE[st]?.[1]))),
       h('details', { tid: 'transcript' }, h('summary', null, `ดูบันทึกประชุมฉบับที่ ${last.revision} (${segs.length} บรรทัด)`), segs.map((s) => h('div', { class: 'seg' }, h('b', null, [s.seg, s.ts, s.speaker].filter(Boolean).join(' · ')), s.text))),
       h('details', { tid: 'tech-meeting' }, h('summary', null, 'รายละเอียดทางเทคนิค'),
@@ -540,7 +562,8 @@ async function viewInbox(arg) {
         h('dl', { class: 'kv' }, h('dt', null, 'เขตเวลา'), h('dd', null, m.timezone), h('dt', null, 'บริบท'), h('dd', null, `โปรเจกต์ ${m.projectId ?? '-'} · หน่วยงาน ${m.orgUnitId ?? '-'} · ชุดการประชุม ${m.seriesId ?? '-'}`),
           h('dt', null, 'รหัสแหล่งที่มา'), h('dd', null, `${m.sourceKey} (${m.sourceKeyKind})`), h('dt', null, 'ลายนิ้วมือเนื้อหา'), h('dd', null, `${last.contentHash.slice(0, 16)}… · ${last.normalizeMethod}`)),
         h('p', { class: 'mute', tid: 'extractor-note' }, last.extractorNote || ''))),
-    h('div', { class: 'row filters', tid: 'inbox-filters' }, Object.entries(FILTERS).map(([key, [label]]) => h('button', { class: S.inboxFilter === key ? '' : 'ghost', tid: `filter-${key}`, onclick: () => { S.inboxFilter = key; render(); } }, `${label} (${m.proposals.filter(FILTERS[key][1]).length})`))),
+    h('div', { class: 'row filters', tid: 'inbox-filters' }, Object.entries(FILTERS).map(([key, [label]]) => h('button', { class: S.inboxFilter === key ? '' : 'ghost', tid: `filter-${key}`, onclick: () => { S.inboxFilter = key; render(); } }, `${label} (${m.proposals.filter(FILTERS[key][1]).length})`)),
+      h('button', { class: 'ghost', tid: 'card-mode', 'aria-pressed': String(S.cardMode === 'full'), onclick: () => { S.cardMode = S.cardMode === 'full' ? 'compact' : 'full'; store.set('mai1.cards', S.cardMode); S.openCards.clear(); render(); } }, S.cardMode === 'full' ? 'แสดงแบบย่อ' : 'แสดงเต็มทุกใบ')),
     bulk,
     h('p', { class: 'mute' }, 'ทุกข้อเสนอแสดงที่นี่เพื่อให้ผู้นำประชุมตรวจความครบถ้วน แต่ยืนยันได้เฉพาะผู้จ่ายงานที่มีอำนาจในขอบเขตนั้น'),
     shown.length ? shown.map(proposalCard) : h('section', { class: 'card', tid: 'no-proposals' }, h('p', null, m.proposals.length ? 'ไม่มีรายการในตัวกรองนี้' : 'ยังไม่มีข้อเสนอสำหรับการประชุมนี้')),
@@ -558,22 +581,61 @@ async function viewInbox(arg) {
 async function viewQueue() {
   const items = await api('queue');
   const me = S.ref.people.find((p) => p.id === S.actor);
-  const ready = items.filter((p) => p.permissions.canApply);
-  const picked = new Set();
+  // One table for the delegator: who does it and by when, for every new task waiting here, then one button.
+  const rows = items.filter((p) => p.kind === 'create_task' && p.state === 'pending_review' && p.permissions.canAssign).map((p) => {
+    const candIds = p.ownerCandidates.map((c) => c.id);
+    const people = [...S.ref.people].sort((a, b) => candIds.includes(b.id) - candIds.includes(a.id));
+    return { p, pick: h('input', { type: 'checkbox', checked: '', 'aria-label': `เลือก ${p.title}`, 'data-testid': `row-pick-${p.draftKey}` }),
+      owner: h('select', { tid: `row-owner-${p.draftKey}`, 'aria-label': 'ผู้รับผิดชอบงาน' }, opt('', '(เลือกคนทำ)'), people.map((x) => opt(x.id, personLabel(x), x.id === p.ownerId))),
+      due: h('input', { type: 'date', tid: `row-due-${p.draftKey}`, 'aria-label': 'วันส่ง', value: p.dueDate || '', disabled: p.noDeadline ? '' : null }) };
+  });
   const results = h('div', { tid: 'batch-results' });
+  const fillOwner = h('select', { tid: 'fill-owner', 'aria-label': 'คนทำสำหรับแถวที่เลือก' }, opt('', '(คนทำ)'), S.ref.people.map((x) => opt(x.id, personLabel(x))));
+  const fillDue = h('input', { type: 'date', tid: 'fill-due', 'aria-label': 'วันส่งสำหรับแถวที่เลือก' });
+  const go = h('button', { class: 'primary', tid: 'batch-confirm' }, '');
+  const chosen = () => rows.filter((r) => r.pick.checked);
+  const sync = () => { go.textContent = `บันทึกและยืนยัน ${chosen().length} รายการ`; go.disabled = !chosen().length; };
+  for (const r of rows) r.pick.addEventListener('change', sync);
+  sync();
+  go.addEventListener('click', async () => {
+    const out = [];
+    const sent = [];
+    const end = busy(`กำลังบันทึกและยืนยัน ${chosen().length} รายการ`);
+    try {
+      for (const r of chosen()) {
+        const { p } = r;
+        const edits = {};
+        if (r.owner.value && r.owner.value !== p.ownerId) edits.ownerId = r.owner.value;
+        if (r.due.value && r.due.value !== (p.dueDate || '')) edits.dueDate = r.due.value;
+        if (!r.owner.value) { out.push([p, 'ยังไม่ได้เลือกผู้รับผิดชอบงาน']); continue; }
+        if (!r.due.value && !p.noDeadline) { out.push([p, 'ยังไม่ได้ใส่วันส่ง']); continue; }
+        try { if (Object.keys(edits).length) await api(`proposals/${p.id}/edit`, { revision: p.revision, edits }); sent.push(p); } catch (e) { out.push([p, e.message]); }
+      }
+      if (sent.length) {
+        const fresh = await api('queue');
+        const list = sent.map((p) => fresh.find((x) => x.id === p.id)).filter(Boolean);
+        const res = await api('apply-batch', { items: list.map((p) => ({ proposalId: p.id, revision: p.revision, idempotencyKey: idemKey(p) })) });
+        for (const x of res) out.push([list.find((p) => p.id === x.proposalId), x.ok ? null : x.message, x]);
+      }
+    } catch (e) { out.push([null, e.message]); }
+    end();
+    const okN = out.filter((o) => !o[1]).length;
+    await render();
+    if (okN === out.length) flash(`บันทึกและยืนยันแล้ว ${okN} รายการ กลายเป็นงานของผู้รับผิดชอบแต่ละคน`); else flash(`ยืนยันได้ ${okN} จาก ${out.length} รายการ ดูรายการที่ยังไม่ผ่านด้านบน`, true);
+    document.querySelector('[data-testid=batch-results]')?.replaceChildren(...out.filter((o) => o[1]).map(([p, msg]) => h('div', { class: 'block' }, `✗ ${p?.title ?? ''}: ${th(msg)}`)));
+  });
   mount(
     h('section', { class: 'card' }, h('h2', { tid: 'queue-title' }, `รอ ${me?.name ?? '-'} ตรวจ (${items.length})`),
-      h('p', { class: 'mute' }, 'แสดงเฉพาะรายการที่ระบบส่งมาให้ผู้ใช้นี้ตามบทบาทและขอบเขต เปลี่ยนผู้ใช้จำลองด้านบนเพื่อดูคิวของคนอื่น'),
-      ready.length > 1 ? h('div', null, h('h4', null, 'ยืนยันหลายรายการที่พร้อมแล้ว'),
-        ready.map((p) => h('label', { class: 'check' }, h('input', { type: 'checkbox', 'data-testid': `pick-${p.draftKey}`, onchange: (e) => (e.target.checked ? picked.add(p) : picked.delete(p)) }), `${p.draftKey} ${KIND[p.kind]}: ${p.title}`)),
-        h('button', { tid: 'apply-batch', onclick: async () => {
-          if (!picked.size) return flash('ยังไม่ได้เลือกรายการ', true);
-          try {
-            const r = await api('apply-batch', { items: [...picked].map((p) => ({ proposalId: p.id, revision: p.revision, idempotencyKey: idemKey(p) })) });
-            await render();
-            document.querySelector('[data-testid=batch-results]')?.replaceChildren(h('h4', null, 'ผลการยืนยันรายรายการ'), ...r.map((x) => h('div', { class: x.ok ? 'small' : 'block' }, x.ok ? `✓ ${x.proposalId} → ${RESULT_TYPE[x.result.type] || x.result.type} ${x.result.id ?? ''} (ใบรับ ${x.receipt.id})` : `✗ ${x.proposalId}: ${x.message}`)));
-          } catch (e) { flash(e.message, true); }
-        } }, 'ยืนยันรายการที่เลือก')) : null, results),
+      h('p', { class: 'mute' }, 'รายการที่รอคุณในฐานะผู้จ่ายงาน'),
+      rows.length > 1 ? h('div', { tid: 'batch-table' }, h('h4', null, `ใส่คนทำและวันส่งทีเดียว (${rows.length} งานใหม่)`),
+        h('div', { class: 'row fillrow' }, h('span', { class: 'small' }, 'ใส่ค่าเดียวกันให้แถวที่ติ๊ก:'), fillOwner, fillDue,
+          h('button', { class: 'ghost', tid: 'fill-apply', onclick: () => { for (const r of chosen()) { if (fillOwner.value) r.owner.value = fillOwner.value; if (fillDue.value && !r.due.disabled) r.due.value = fillDue.value; } } }, 'ใส่ให้แถวที่ติ๊ก')),
+        h('div', { class: 'tablewrap' }, h('table', { class: 'batch-table' },
+          h('thead', null, h('tr', null, h('th', null, ''), h('th', null, 'งาน'), h('th', null, 'ผู้รับผิดชอบงาน'), h('th', null, 'วันส่ง'))),
+          h('tbody', null, rows.map((r) => h('tr', { tid: `row-${r.p.draftKey}` }, h('td', null, r.pick), h('td', null, h('b', null, r.p.title), r.p.ownerHint && !r.p.ownerId ? h('div', { class: 'mute small' }, `ในที่ประชุมเอ่ยถึง “${r.p.ownerHint}”`) : null),
+            h('td', null, r.owner), h('td', null, r.due, r.p.noDeadline ? h('div', { class: 'mute small' }, 'ไม่มีกำหนดส่ง') : null)))))),
+        h('div', { class: 'row btns' }, go),
+        h('p', { class: 'mute small' }, 'ต้องการดูบทพูดหรือปฏิเสธรายการใด เปิดการ์ดของรายการนั้นด้านล่าง')) : null, results),
     items.length ? items.map(proposalCard) : h('section', { class: 'card', tid: 'queue-empty' }, h('p', null, 'ไม่มีรายการรอผู้ใช้นี้ตรวจ')),
   );
 }
@@ -1032,6 +1094,7 @@ async function loadRef() {
 }
 
 async function boot() {
+  S.cardMode = store.get('mai1.cards') === 'full' ? 'full' : 'compact';
   const status = await api('status');
   S.locked = status.signedInAs || null;
   await loadRef();

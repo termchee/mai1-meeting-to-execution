@@ -132,3 +132,11 @@ a.btn { display:inline-flex; align-items:center; justify-content:center; min-hei
 @media (max-width:560px) { a.btn { width:100%; white-space:normal; text-align:center; } .tabs .navmore { width:auto; min-height:36px; padding:.35rem .55rem; } }
 details.inline > summary { display:none; } details.inline[open] { border:1px solid var(--line); border-radius:8px; padding:.5rem .6rem; margin:.3rem 0 .5rem; background:#fafbfd; }
 .linkbtn.chg { font-size:.85rem; margin-left:.4rem; width:auto; min-height:0; }
+/* compact proposal cards, delegator table */
+.card.compact > :not(.keep) { display:none; }
+.card.compact { padding-bottom:.6rem; }
+.sumline:empty { display:none; }
+table.batch-table { width:100%; border-collapse:collapse; } .batch-table th, .batch-table td { text-align:left; padding:.35rem .4rem; border-bottom:1px solid var(--line); vertical-align:middle; }
+.batch-table th { background:#f3f5f9; font-size:.86rem; } .batch-table select, .batch-table input[type=date] { min-width:150px; } .batch-table input[type=checkbox] { width:20px; height:20px; }
+.fillrow { align-items:center; flex-wrap:wrap; gap:.4rem; margin:.3rem 0; } .fillrow select, .fillrow input { width:auto; flex:1 1 160px; }
+@media (max-width:560px) { .batch-table thead { display:none; } .batch-table tr { display:block; border:1px solid var(--line); border-radius:8px; padding:.4rem .5rem; margin:.4rem 0; } .batch-table td { display:block; border:0; padding:.15rem 0; } .batch-table select, .batch-table input[type=date] { min-width:0; } .fillrow select, .fillrow input { flex:1 1 100%; } }

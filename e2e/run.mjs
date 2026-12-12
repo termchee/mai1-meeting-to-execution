@@ -81,6 +81,8 @@ async function newPage(browser, opts) {
     external.push(url);
     return route.abort();
   });
+  // The suite drives every card directly, so it starts with cards unfolded; the compact default has its own checks.
+  await ctx.addInitScript(() => { try { if (!localStorage.getItem('mai1.cards')) localStorage.setItem('mai1.cards', 'full'); } catch { /* no storage */ } });
   const page = await ctx.newPage();
   page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
   page.on('pageerror', (e) => consoleErrors.push(String(e)));
@@ -549,6 +551,22 @@ async function desktop(browser) {
   await click(page, 'tab-more');
   const labels = await page.locator(`${t('actor-select')} option`).evaluateAll((els) => els.map((e) => e.textContent).join('|'));
   check('P1', 'รายชื่อให้เลือกไม่แสดงรหัสพนักงาน', !/U-[A-Z]/.test(labels) && /คุณชัย/.test(labels), labels.slice(0, 80));
+  // ---- P2: one table for owner + due date, compact cards, fewer kinds
+  await nav(page, 'queue');
+  check('P2', 'ผู้จ่ายงานเห็นตารางเดียวสำหรับใส่คนทำและวันส่งของงานใหม่ทุกใบที่รอ', (await count(page, `${t('batch-table')} tbody tr`)) === 2 && /2 รายการ/.test(await text(page, 'batch-confirm')));
+  await click(page, 'batch-confirm');
+  check('P2', 'กดยืนยันโดยยังไม่ใส่คนทำ: ไม่มีงานถูกสร้าง และบอกเหตุผลรายแถว', /0 จาก 2/.test(await text(page, 'flash-error')) && (await count(page, `${t('batch-results')} .block`)) === 2 && (await apiGet(page, `meetings/${mtgNow}`)).proposals.filter((x) => bulkKeys.includes(x.draftKey) && x.state === 'approved_and_applied').length === 0);
+  await setActor(page, 'U-MAC');
+  await nav(page, `inbox/${mtgNow}`);
+  check('P2', 'หัวการประชุมนับเป็นกลุ่มสั้น ๆ (งาน / ข้อตกลง / อื่น ๆ)', /^งาน \d+/.test(await text(page, 'kind-counts')));
+  await click(page, 'card-mode');
+  const compactOne = await page.locator(t(`proposal-${manKey}`)).evaluate((el) => el.classList.contains('compact'));
+  const mineOpen = await page.locator(t(`proposal-${bulkKeys[2]}`)).evaluate((el) => !el.classList.contains('compact'));
+  check('P2', 'แบบย่อ: ใบที่รอคนอื่นเหลือชื่องาน บรรทัดรอใคร และสรุปคนทำ/วันส่ง ส่วนใบที่รอฉันยังเปิดเต็ม', compactOne && mineOpen && !(await page.locator(t(`apply-${manKey}`)).isVisible()) && (await page.locator(t(`waiting-${manKey}`)).isVisible()) && /ผู้จ่ายงาน/.test(await text(page, `sum-${manKey}`)), await text(page, `sum-${manKey}`));
+  await shot(page, '19-compact-cards');
+  await page.click(t(`toggle-${manKey}`));
+  check('P2', 'กด "ดูรายละเอียด" แล้วใบนั้นเปิดเต็ม', await page.locator(t(`details-${manKey}`)).isVisible());
+  await click(page, 'card-mode');
   await setActor(page, 'U-MAC');
 
   // ---- AT-05 in the browser: no date is invented for the manual task
@@ -688,6 +706,18 @@ async function desktop(browser) {
     const mine = (await page.evaluate(async (id) => (await fetch(`/api/meetings/${id}`, { headers: { 'X-Demo-Actor': 'U-IT04' } })).json(), mtg.id)).proposals.find((x) => x.draftKey === sk);
     check('FAC', 'ผู้นำประชุมกำหนดผู้จ่ายงานให้รายการที่ไม่มีผู้มีอำนาจ แล้วคนนั้นกำหนดผู้รับผิดชอบงาน/วันส่งได้', wasOpen && now.reviewerId === 'U-IT04' && now.state !== 'pending_routing' && mine.permissions.canAssign === true, `${sk} ${now.state}`);
   } else check('FAC', 'ผู้นำประชุมกำหนดผู้จ่ายงานให้รายการที่ไม่มีผู้มีอำนาจ', false, 'ไม่มีรายการค้างให้ทดสอบ');
+  // The table's success path creates work, so it runs last, after every check that counts or numbers work items.
+  await setActor(page, 'U-CHAIR');
+  await nav(page, 'queue');
+  await page.selectOption(t('fill-owner'), 'U-CHAIR');
+  await page.fill(t('fill-due'), '2026-12-21');
+  await page.click(t('fill-apply'));
+  await page.selectOption(t(`row-owner-${bulkKeys[1]}`), 'U-MAY');
+  await shot(page, '18-batch-table');
+  await click(page, 'batch-confirm');
+  const made = (await apiGet(page, `meetings/${mtgNow}`)).proposals.filter((x) => bulkKeys.slice(0, 2).includes(x.draftKey));
+  const madeWork = (await page.evaluate(async () => (await fetch('/api/work?scope=all', { headers: { 'X-Demo-Actor': 'U-ADMIN' } })).json())).filter((w) => made.some((x) => x.resultId === w.id));
+  check('P2', 'ใส่ค่าเดียวกันทั้งตาราง แก้รายแถวได้ แล้วกดครั้งเดียว: 2 ข้อเสนอกลายเป็น 2 งาน คนทำและวันส่งตรงตามที่ใส่', made.every((x) => x.state === 'approved_and_applied') && madeWork.length === 2 && madeWork.map((w) => w.ownerId).sort().join() === 'U-CHAIR,U-MAY' && madeWork.every((w) => w.dueDate === '2026-12-21') && /2 รายการ/.test(await flashOk(page)), JSON.stringify(madeWork.map((w) => [w.ownerId, w.dueDate])));
   await nav(page, 'import');
   const needTick = await clickExpectError(page, 'reset-demo');
   check('AT-23', 'ล้างข้อมูลเดโมต้องติ๊กยืนยันก่อน และระบุชัดว่าเป็นฐานเดโม', /ติ๊กยืนยัน/.test(needTick) && (await apiGet(page, 'ref')).demo.database_kind === 'demo-sandbox');
