@@ -122,9 +122,21 @@ function idemKey(p) {
 }
 
 // ---------- proposal card ----------
+// Long quotes are clamped to two lines and only the first two quotes show; the full text stays one click away.
 function evidenceBlock(evidence) {
-  return evidence.map((e) => h('blockquote', { tid: `evidence-${e.seg}` },
-    h('span', { class: 'src' }, [e.seg, e.ts, e.speaker].filter(Boolean).join(' · ')), `“${e.quote}”`));
+  const one = (e) => {
+    const long = e.quote.length > 110;
+    const q = h('span', { class: long ? 'quote clamp' : 'quote' }, `“${e.quote}”`);
+    const more = long ? h('button', { class: 'linkbtn', type: 'button', 'aria-expanded': 'false', onclick: (ev) => {
+      const open = q.classList.toggle('clamp') === false;
+      ev.target.textContent = open ? 'ย่อ' : 'ดูเต็ม';
+      ev.target.setAttribute('aria-expanded', String(open));
+    } }, 'ดูเต็ม') : null;
+    return h('blockquote', { tid: `evidence-${e.seg}` }, h('span', { class: 'src' }, [e.seg, e.ts, e.speaker].filter(Boolean).join(' · ')), q, more);
+  };
+  const all = evidence.map(one);
+  if (all.length <= 2) return all;
+  return [...all.slice(0, 2), h('details', { class: 'more' }, h('summary', null, `ดูบทพูดอีก ${all.length - 2} บรรทัด`), all.slice(2))];
 }
 
 function proposalCard(p) {

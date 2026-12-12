@@ -92,3 +92,5 @@ main[inert] { opacity:.55; }
 /* Status colours: grey = not started / on hold, blue = in progress, red = blocked, green = done. */
 .col.st-todo { border-top:4px solid #8a94a3; } .col.st-in_progress { border-top:4px solid var(--accent); } .col.st-blocked { border-top:4px solid var(--bad); } .col.st-done { border-top:4px solid var(--ok); }
 .bcard.st-todo { border-left:4px solid #8a94a3; } .bcard.st-in_progress { border-left:4px solid var(--accent); } .bcard.st-blocked { border-left:4px solid var(--bad); } .bcard.st-done { border-left:4px solid var(--ok); background:#f3faf5; }
+blockquote .quote { display:block; } blockquote .quote.clamp { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+button.linkbtn { border:0; background:none; color:var(--accent); padding:0; min-height:28px; font-size:.82rem; text-decoration:underline; }
