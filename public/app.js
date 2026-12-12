@@ -173,7 +173,7 @@ function proposalCard(p) {
   addMore('ทำไมส่งให้คนนี้', th(p.routingReason), h('span', { class: 'mute small' }, ` · กฎ ${p.routingRule}`));
 
   const card = h('section', { class: `card ${cls}`, tid: `proposal-${k}`, 'data-state': p.state, 'data-reviewer': p.reviewerId || '', 'data-kind': p.kind },
-    h('div', { class: 'row' }, chip(KIND[p.kind] || p.kind, 'kind'), chip(stText, stCls), chip(p.origin === 'manual' ? 'สร้างด้วยมือ' : 'ร่างโดยตัวสกัด', 'mock'), h('span', { class: 'mute small' }, k)),
+    h('div', { class: 'row' }, chip(KIND[p.kind] || p.kind, 'kind'), chip(stText, stCls), chip(p.origin === 'manual' ? 'สร้างด้วยมือ' : `AI Auto-generated${String(p.state).startsWith('pending') ? ' · รอคนยืนยัน' : ''}`, 'mock'), h('span', { class: 'mute small' }, k)),
     h('h3', { tid: `title-${k}` }, p.title),
     evidenceBlock(p.evidence),
     p.diff.map((d) => h('div', { class: 'diff', tid: `diff-${k}` }, `${d.label}: `, h('span', { class: 'from' }, d.field === 'dueDate' ? fmtDate(d.from) : String(d.from ?? '-')), ' → ', h('span', { class: 'to' }, d.field === 'dueDate' ? fmtDate(d.to) : String(d.to)))),
