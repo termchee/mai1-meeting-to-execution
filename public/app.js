@@ -119,6 +119,7 @@ async function act(fn, okText) {
 
 const personName = (id) => S.ref.people.find((p) => p.id === id)?.name || id || '-';
 const personLabel = (p) => `${p.name} · ${p.orgName}`;
+const fmtDay = (d) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('th-TH', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '-');
 const fmtDate = (d) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString('th-TH', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }) + ` (${d})` : '-');
 const fmtTime = (iso) => (iso ? new Date(iso).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' }) : '-');
 const route = () => {
@@ -144,7 +145,7 @@ function evidenceBlock(evidence) {
       ev.target.textContent = open ? 'ย่อ' : 'ดูเต็ม';
       ev.target.setAttribute('aria-expanded', String(open));
     } }, 'ดูเต็ม') : null;
-    return h('blockquote', { tid: `evidence-${e.seg}` }, h('span', { class: 'src' }, [e.seg, e.ts, e.speaker].filter(Boolean).join(' · ')), q, more);
+    return h('blockquote', { tid: `evidence-${e.seg}` }, h('span', { class: 'src' }, h('b', { class: 'who' }, e.speaker || 'ไม่ระบุผู้พูด'), h('span', { class: 'when' }, [e.ts, e.seg].filter(Boolean).join(' · '))), q, more);
   };
   if (!evidence.length) return [];
   return [h('details', { class: 'more', tid: 'evidence-box' }, h('summary', null, `ดูบทพูดจากที่ประชุม (${evidence.length} บรรทัด)`), evidence.map(one))];
@@ -159,6 +160,10 @@ function proposalCard(p) {
   const more = [];
   const ROW = { 'ผู้รับผิดชอบงาน': 'owner', 'วันส่ง': 'due', 'ผู้จ่ายงาน': 'delegator' };
   const add = (dt, ...dd) => kv.push(h('dt', null, dt), h('dd', { 'data-row': ROW[dt] || null }, ...dd));
+  // The three rows people act on: the answer in bold, where it came from on its own small line, "change" at the right edge.
+  const val = (...c) => h('span', { class: 'val' }, ...c);
+  const note = (text) => (text ? h('span', { class: 'note' }, text) : null);
+  const day = (d) => h('time', { datetime: d, title: d }, fmtDay(d));
   const addMore = (dt, ...dd) => more.push(h('dt', null, dt), h('dd', null, ...dd));
   const idTag = () => null;
   // Who has to act next, and what they have to do. Shown first so nobody has to work it out from the chips.
@@ -177,22 +182,22 @@ function proposalCard(p) {
   if (p.target) add('งานเดิมที่จะแก้', h('a', { class: 'link', href: p.target.type ? `#work/${p.target.id}` : '#context' }, p.target.id), ` ${p.target.title}`, p.target.version ? h('span', { class: 'mute small' }, ` · เวอร์ชัน ${p.target.version}${p.target.ownerName ? ` · เจ้าของ ${p.target.ownerName} (ไม่เปลี่ยน)` : ''}`) : null);
   else if (p.notes.target) add('งานเดิมที่จะแก้', h('span', { class: 'block' }, p.notes.target));
   if (p.kind === 'create_task') {
-    add('ผู้รับผิดชอบงาน', p.ownerId ? [p.ownerName, idTag(p.ownerId)] : h('span', { class: 'block' }, p.ownerHint ? `“${p.ownerHint}” ยังระบุตัวบุคคลไม่ได้${p.notes.owner ? `: ${p.notes.owner}` : ''}` : 'ยังไม่ระบุ'),
-      p.ownerId && p.fieldSources.owner ? h('span', { class: 'mute small' }, ` · ${th(SOURCE[p.fieldSources.owner])}`) : null);
-    add('วันส่ง', p.noDeadline ? 'ไม่มีกำหนดส่ง' : p.dueDate ? fmtDate(p.dueDate) : h('span', { class: 'block' }, p.notes.due || 'ยังไม่ระบุ'),
-      p.fieldSources.due ? h('span', { class: 'mute small' }, ` · ${th(SOURCE[p.fieldSources.due])}${p.dueText && p.fieldSources.due === 'transcript' ? ` “${p.dueText}”` : ''}`) : null);
+    add('ผู้รับผิดชอบงาน', val(p.ownerId ? p.ownerName : h('span', { class: 'block' }, p.ownerHint ? `“${p.ownerHint}” ยังระบุตัวบุคคลไม่ได้${p.notes.owner ? `: ${p.notes.owner}` : ''}` : 'ยังไม่ระบุ')),
+      note(p.ownerId && p.fieldSources.owner ? th(SOURCE[p.fieldSources.owner]) : ''));
+    add('วันส่ง', val(p.noDeadline ? 'ไม่มีกำหนดส่ง' : p.dueDate ? day(p.dueDate) : h('span', { class: 'block' }, p.notes.due || 'ยังไม่ระบุ')),
+      note(p.fieldSources.due ? `${th(SOURCE[p.fieldSources.due])}${p.dueText && p.fieldSources.due === 'transcript' ? ` “${p.dueText}”` : ''}` : ''));
   }
   if ((p.kind === 'update_task' || p.kind === 'update_routine_occurrence') && p.target?.ownerName) {
-    add('ผู้รับผิดชอบงาน', p.target.ownerName, idTag(p.target.ownerId), h('span', { class: 'mute small' }, ' · ไม่เปลี่ยน'));
-    add('วันส่ง', p.patch.dueDate ? [fmtDate(p.patch.dueDate), h('span', { class: 'mute small' }, p.target.dueDate ? ` · เดิม ${fmtDate(p.target.dueDate)}` : '')] : p.target.dueDate ? [fmtDate(p.target.dueDate), h('span', { class: 'mute small' }, ' · ไม่เปลี่ยน')] : 'ไม่มีกำหนดส่ง');
+    add('ผู้รับผิดชอบงาน', val(p.target.ownerName), note('คงเดิม'));
+    add('วันส่ง', p.patch.dueDate ? [val(day(p.patch.dueDate)), note(p.target.dueDate ? `เดิม ${fmtDay(p.target.dueDate)}` : '')] : p.target.dueDate ? [val(day(p.target.dueDate)), note('คงเดิม')] : val('ไม่มีกำหนดส่ง'));
   }
-  add('ผู้จ่ายงาน', p.state === 'pending_routing' || !p.reviewerName ? h('span', { class: 'block', tid: `no-delegator-${p.draftKey}` }, 'ยังไม่ได้กำหนด — ผู้นำประชุมต้องเลือก') : `${p.reviewerName} · ${th(p.reviewRoleLabel)}`);
+  add('ผู้จ่ายงาน', p.state === 'pending_routing' || !p.reviewerName ? h('span', { class: 'block', tid: `no-delegator-${p.draftKey}` }, 'ยังไม่ได้กำหนด — ผู้นำประชุมต้องเลือก') : [val(p.reviewerName), note(th(p.reviewRoleLabel))]);
 
-  if (p.facilitatorName) addMore('ผู้นำประชุม', p.facilitatorName, idTag(p.facilitatorId));
-  if (p.scopeId) addMore('ขอบเขต', `${p.scopeType === 'project' ? 'โปรเจกต์' : p.scopeType === 'org' ? 'หน่วยงาน (งานทั่วไป)' : p.scopeType} ${p.scopeId}`, p.fieldSources.scope ? h('span', { class: 'mute small' }, ` · ${th(SOURCE[p.fieldSources.scope] || '')}`) : null);
+  if (p.facilitatorName) addMore('ผู้นำประชุม', val(p.facilitatorName));
+  if (p.scopeId) addMore('ขอบเขต', val(`${p.scopeType === 'project' ? 'โปรเจกต์' : p.scopeType === 'org' ? 'หน่วยงาน (งานทั่วไป)' : p.scopeType} ${p.scopeId}`), note(p.fieldSources.scope ? th(SOURCE[p.fieldSources.scope] || '') : ''));
   else if (p.notes.context) addMore('ขอบเขต', h('span', { class: 'block' }, p.notes.context));
-  if (p.related) addMore('เกี่ยวข้องกับ', `${p.related.title}${p.related.resultId ? ` → ${p.related.resultId}` : ' (ยังไม่บันทึก)'}`);
-  addMore('ทำไมส่งให้คนนี้', th(p.routingReason), h('span', { class: 'mute small' }, ` · กฎ ${p.routingRule}`));
+  if (p.related) addMore('เกี่ยวข้องกับ', val(`${p.related.title}${p.related.resultId ? ` → ${p.related.resultId}` : ' (ยังไม่บันทึก)'}`));
+  addMore('ทำไมส่งให้คนนี้', val(th(p.routingReason)), note(`กฎ ${p.routingRule}`));
 
   const card = h('section', { class: `card ${cls}`, tid: `proposal-${k}`, 'data-state': p.state, 'data-reviewer': p.reviewerId || '', 'data-kind': p.kind },
     h('div', { class: 'row keep' }, h('span', { class: 'chip kind', title: KIND[p.kind] || p.kind }, KIND_SHORT[p.kind] || p.kind), chip(stText, stCls), chip(p.origin === 'manual' ? 'สร้างด้วยมือ' : `AI Auto-generated${String(p.state).startsWith('pending') ? ' · รอคนยืนยัน' : ''}`, 'mock'), h('span', { class: 'mute small' }, k)),
@@ -200,14 +205,14 @@ function proposalCard(p) {
     waitLine,
     summaryLine,
     evidenceBlock(p.evidence),
-    p.diff.map((d) => h('div', { class: 'diff', tid: `diff-${k}` }, `${d.label}: `, h('span', { class: 'from' }, d.field === 'dueDate' ? fmtDate(d.from) : String(d.from ?? '-')), ' → ', h('span', { class: 'to' }, d.field === 'dueDate' ? fmtDate(d.to) : String(d.to)))),
-    h('dl', { class: 'kv' }, kv),
+    p.diff.map((d) => h('div', { class: 'diff', tid: `diff-${k}` }, `${d.label}: `, h('span', { class: 'from' }, d.field === 'dueDate' ? fmtDay(d.from) : String(d.from ?? '-')), ' → ', h('span', { class: 'to' }, d.field === 'dueDate' ? fmtDay(d.to) : String(d.to)))),
+    h('dl', { class: 'kv facts' }, kv),
     p.notes.questions ? h('div', { class: 'mute' }, `คำถามที่ต้องตอบ: ${p.notes.questions.join(' · ')}`) : null,
     p.notes.verifier ? h('div', { class: 'reasons', tid: `verifier-${k}` }, `AI ผู้ตรวจทักท้วงร่างนี้ (ผู้ร่างทบทวนแล้ว โปรดตรวจจุดนี้เป็นพิเศษ): ${p.notes.verifier}`) : null,
     p.duplicates.length ? h('div', { class: 'reasons' }, 'งานที่อาจซ้ำ: ', p.duplicates.map((d) => `${d.id} “${d.title}” (คล้าย ${Math.round(d.score * 100)}%)`).join(', ')) : null,
     p.reasons.length ? h('div', { class: 'reasons', tid: `reasons-${k}` }, 'ยังค้าง:', h('ul', null, p.reasons.map((r) => h('li', null, th(r.text))))) : null,
     h('details', { class: 'more', tid: `details-${k}` }, h('summary', null, 'รายละเอียดเพิ่มเติม'),
-      h('dl', { class: 'kv' }, more),
+      h('dl', { class: 'kv facts plain' }, more),
       p.userEvidence.length ? h('div', null, h('div', { class: 'mute small' }, `ข้อมูลที่คนกำหนดเอง (${p.userEvidence.length}) ไม่ใช่คำพูดในบันทึกประชุม`),
         p.userEvidence.map((u) => h('div', { class: 'small mute', tid: `user-evidence-${k}` }, `${FIELD[u.field] || u.field} = ${u.value ?? '-'} · โดย ${u.byName} · ${fmtTime(u.at)}`))) : null,
       h('a', { class: 'link small', href: `#audit/${p.id}` }, 'ดูประวัติของรายการนี้')),

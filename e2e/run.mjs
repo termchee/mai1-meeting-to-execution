@@ -111,8 +111,8 @@ async function desktop(browser) {
   await click(page, 'load-fixture-A');
   await page.locator(t('proposal-S01')).waitFor();
   check('AT-02', 'นำเข้า A ได้ข้อเสนอ 4 รายการ', (await count(page, '[data-testid^="proposal-"]')) === 4);
-  check('AT-02', 'S01 งานใหม่ เมย์ ครบกำหนด 2026-12-09', (await attr(page, 'proposal-S01', 'data-kind')) === 'create_task' && /เมย์/.test(await text(page, 'proposal-S01')) && /2026-12-09/.test(await text(page, 'proposal-S01')));
-  check('AT-02', 'S03 แก้ DTY-12 เฉพาะวันส่ง 10 → 11', (await attr(page, 'proposal-S03', 'data-kind')) === 'update_task' && /2026-12-10/.test(await text(page, 'diff-S03')) && /2026-12-11/.test(await text(page, 'diff-S03')));
+  check('AT-02', 'S01 งานใหม่ เมย์ ครบกำหนด 2026-12-09', (await attr(page, 'proposal-S01', 'data-kind')) === 'create_task' && /เมย์/.test(await text(page, 'proposal-S01')) && /9 ธ\.ค\./.test(await text(page, 'proposal-S01')) && (await page.locator(`${t('proposal-S01')} time[datetime="2026-12-09"]`).count()) === 1);
+  check('AT-02', 'S03 แก้ DTY-12 เฉพาะวันส่ง 10 → 11', (await attr(page, 'proposal-S03', 'data-kind')) === 'update_task' && /10 ธ\.ค\./.test(await text(page, 'diff-S03')) && /11 ธ\.ค\./.test(await text(page, 'diff-S03')));
   check('AT-02', 'S05 เป็นไอเดีย, S06 รอถามเพิ่ม', (await attr(page, 'proposal-S05', 'data-kind')) === 'record_idea' && (await attr(page, 'proposal-S06', 'data-state')) === 'pending_clarification');
   check('AT-02', 'หลักฐานอ้างช่วง S01 และ S02', (await count(page, `${t('proposal-S01')} ${t('evidence-S01')}`)) === 1 && (await count(page, `${t('proposal-S01')} ${t('evidence-S02')}`)) === 1);
   check('AT-02', 'ก่อนยืนยัน จำนวนงานยังเป็น 6', (await apiGet(page, 'work')).length === 6);
