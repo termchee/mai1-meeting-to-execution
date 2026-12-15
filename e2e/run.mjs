@@ -594,7 +594,7 @@ async function desktop(browser) {
   await nav(page, 'home');
   await nav(page, 'import');
   const visibleInputs = await page.locator(`${t('import-card')} :is(input, select, textarea)`).evaluateAll((els) => els.filter((e) => e.checkVisibility()).map((e) => e.dataset.testid));
-  check('P4', 'หน้านำเข้าสำหรับผู้ใช้ใหม่: เห็นแค่ไฟล์/ข้อความ ผู้นำประชุม ชื่อ วัน เวลา ส่วนที่เหลือและเครื่องมือเดโมพับอยู่', visibleInputs.join(',') === 'paste-file,paste-text,paste-coordinator,paste-title,paste-date,paste-time' && !(await page.locator(t('load-fixture-A')).isVisible()) && !(await page.locator(t('reset-demo')).isVisible()), visibleInputs.join(','));
+  check('P4', 'หน้านำเข้าสำหรับผู้ใช้ใหม่: เห็นแค่ไฟล์/ข้อความ ผู้นำประชุม ชื่อ วัน เวลา ประชุมตัวอย่างกดได้เลย ส่วนตัวเลือกเสริมและปุ่มล้างข้อมูลพับอยู่', visibleInputs.join(',') === 'paste-file,paste-text,paste-coordinator,paste-title,paste-date,paste-time' && (await page.locator(t('load-fixture-A')).isVisible()) && !(await page.locator(t('reset-demo')).isVisible()), visibleInputs.join(','));
   await shot(page, '21-import-simple');
   await setActor(page, 'U-MAC');
   await nav(page, `inbox/${mtgNow}`);

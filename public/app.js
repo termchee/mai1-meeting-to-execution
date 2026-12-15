@@ -487,8 +487,8 @@ async function viewImport() {
       meetings.length ? meetings.map((m) => h('div', { class: 'item', tid: `meeting-${m.id}` }, h('a', { class: 'link', href: `#inbox/${m.id}` }, `${m.id} ${m.title}`),
         h('div', { class: 'mute small' }, `${fmtTime(m.occurredAt)} · ฉบับล่าสุด ${m.revisions.at(-1).revision} · ร่าง ${Object.values(m.counts).reduce((a, b) => a + b, 0)} รายการ`)))
         : h('p', { class: 'mute' }, 'ยังไม่มี')),
-    h('details', { class: 'card fold', tid: 'demo-tools', open: S.expert ? '' : null }, h('summary', null, 'ข้อมูลตัวอย่างและเครื่องมือเดโม'),
-      h('h4', null, 'โหลดตัวอย่างข้อมูลสมมติ'),
+    h('details', { class: 'card fold', tid: 'demo-tools', open: '' }, h('summary', null, 'ประชุมตัวอย่าง (ข้อมูลสมมติ) และเครื่องมือเดโม'),
+      h('h4', null, 'ลองด้วยประชุมตัวอย่าง'),
       fixtures.map((x) => h('div', { class: 'item' }, h('div', { class: 'row' }, chip('ข้อมูลสมมติ', 'mock'), h('b', null, x.label)),
         h('div', { class: 'mute small' }, `${x.meta.title} · ${fmtTime(x.meta.occurredAt)}`),
         h('details', null, h('summary', null, 'ดูบันทึกประชุมตัวอย่าง'), x.text.split('\n').map((l) => h('div', { class: 'seg' }, l))),
@@ -498,9 +498,9 @@ async function viewImport() {
       h('p', { class: 'mute', tid: 'extractor-status' }, ai
         ? `AI จริง: เปิด — ${status.liveProvider.verifierModel ? 'AI ตัวแรกอ่านบันทึกประชุมแล้วเขียนร่างพร้อมอ้างบรรทัดหลักฐาน AI ตัวที่สอง (คนละโมเดล) อ่านทวนร่างเทียบกับบันทึกและทักท้วง แล้วตัวแรกแก้ตามหนึ่งรอบ' : 'AI อ่านบันทึกประชุมแล้วเขียนร่างพร้อมอ้างบรรทัดหลักฐาน'} ส่วนการจับคู่งานเดิม การส่งต่อผู้มีอำนาจ และการบันทึก เป็นโค้ดตายตัว และทุกรายการต้องมีคนอนุมัติ · SharePoint: ปิด · ${status.network}`
         : `AI จริง: ปิด (${status.liveProvider.note}) — ตัวอย่าง A และ B ใช้ผลสำเร็จรูป (${status.extractor}) · SharePoint: ปิด · ${status.network}`),
-      h('h4', null, 'ล้างฐานข้อมูลเดโม'), h('p', { class: 'mute' }, 'ล้างเฉพาะฐานข้อมูลเดโมในเครื่องนี้ (ไฟล์ที่มีป้าย demo-sandbox) แล้ว seed ข้อมูลสมมติใหม่'),
+      h('details', { class: 'more', tid: 'reset-box', open: S.expert ? '' : null }, h('summary', null, 'ล้างฐานข้อมูลเดโม'), h('p', { class: 'mute' }, 'ล้างเฉพาะฐานข้อมูลเดโมในเครื่องนี้ (ไฟล์ที่มีป้าย demo-sandbox) แล้ว seed ข้อมูลสมมติใหม่'),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'reset-ok', 'data-testid': 'reset-confirm' }), 'เข้าใจว่าข้อมูลเดโมทั้งหมดจะถูกล้าง'),
-      h('button', { class: 'danger', tid: 'reset-demo', onclick: () => (document.getElementById('reset-ok').checked ? act(() => api('demo/reset', { confirm: 'RESET-DEMO' }), 'ล้างและ seed ข้อมูลเดโมใหม่แล้ว') : flash('ต้องติ๊กยืนยันก่อน', true)) }, 'ล้างข้อมูลเดโม')),
+      h('button', { class: 'danger', tid: 'reset-demo', onclick: () => (document.getElementById('reset-ok').checked ? act(() => api('demo/reset', { confirm: 'RESET-DEMO' }), 'ล้างและ seed ข้อมูลเดโมใหม่แล้ว') : flash('ต้องติ๊กยืนยันก่อน', true)) }, 'ล้างข้อมูลเดโม'))),
   );
 }
 
