@@ -405,7 +405,7 @@ async function viewImport() {
     opt('mock', 'ไม่ใช้ AI (ผลตัวอย่างสำเร็จรูป / สร้างด้วยมือ)', !ai));
   const doImport = async (body) => {
     const useAi = mode.value === 'ai';
-    const done = useAi ? busy('AI กำลังอ่านบันทึกประชุม ปกติใช้ราว 20–30 วินาที') : () => {};
+    const done = useAi ? busy('AI กำลังอ่านบันทึกประชุม ปกติใช้ราว 1 นาที') : () => {};
     let r;
     try { r = await act(() => api('import', { ...body, extractor: useAi ? 'ai' : 'mock' }), null); } finally { done(); }
     if (!r) return;
