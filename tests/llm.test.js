@@ -237,11 +237,13 @@ test('LLM-11 two agents: the verifier objects, the extractor revises once, and e
   });
   const isVerifier = (s) => s.model === 'checker-x';
   const isRevision = (s) => s.messages.length === 4;
+  const stages = [];
 
   // 1) Objection → one revision; the objection travels with the revised draft to the human reviewer.
   let ex = await team((s) => (isVerifier(s)
     ? { verdicts: [{ key: 'C03', verdict: 'revise', issue: 'C05 เปลี่ยนผู้รับผิดชอบแล้ว' }, { key: 'NOPE', verdict: 'remove', issue: 'x' }], missed: [{ seg: 'C04', what: 'มีงานที่ตกลงกัน' }, { seg: 'ZZ', what: 'ไม่มีบรรทัดนี้' }] }
-    : { drafts: [d(isRevision(s) ? 'แก้แล้ว' : 'รอบแรก')] })).extract(args);
+    : { drafts: [d(isRevision(s) ? 'แก้แล้ว' : 'รอบแรก')] })).extract({ ...args, onStage: (name, model) => stages.push(`${name}:${model}`) });
+  assert.deepEqual(stages, ['draft:qwen4-max', 'verify:checker-x', 'revise:qwen4-max']);
   assert.deepEqual([ex.drafts[0].title, ex.drafts[0].reviewNote, ex.agents.objections, ex.agents.missed, ex.agents.revised], ['แก้แล้ว', 'C05 เปลี่ยนผู้รับผิดชอบแล้ว', 1, 1, true]);
   assert.equal(ex.extractor, 'qwen:qwen4-max+verify:checker-x');
   assert.equal(calls.length, 3);

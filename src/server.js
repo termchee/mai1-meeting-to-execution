@@ -47,17 +47,27 @@ function readJson(req) {
   });
 }
 
+// Which AI is working on an import right now, keyed by a random id the browser picks. Memory only; an entry
+// lives for the length of one import request.
+const progress = new Map();
+const progressKey = (actorId, id) => (typeof id === 'string' && /^[a-z0-9]{8,40}$/.test(id) ? `${actorId}:${id}` : null);
+
 async function importMeeting(db, body, actorId, live) {
   if (body?.extractor !== 'ai') return ingest(db, body, actorId);
   if (!live) throw new AppError(422, 'llm_disabled', 'ยังไม่ได้เปิดใช้ตัวสกัด AI ในเครื่องนี้ (ดูวิธีตั้งค่าใน README)');
   const prep = prepareImport(db, body, actorId);
   if (prep.duplicate) return ingest(db, body, actorId);
   let extraction;
+  const key = progress.size < 200 ? progressKey(actorId, body.progressId) : null;
+  const onStage = (stage, model) => { if (key) progress.set(key, { stage, model: String(model || '').slice(0, 60) }); };
+  onStage('draft', live.model);
   try {
-    extraction = await live.extract({ hash: prep.hash, meeting: prep.meta, segments: prep.segments });
+    extraction = await live.extract({ hash: prep.hash, meeting: prep.meta, segments: prep.segments, onStage });
   } catch (e) {
     audit(db, { actorId, action: 'import', result: 'extractor_error', note: `${live.name}: ${String(e?.code || 'error')}` });
     throw e;
+  } finally {
+    if (key) progress.delete(key);
   }
   return ingest(db, body, actorId, extraction);
 }
@@ -98,6 +108,7 @@ async function api(db, req, url, actorId, live) {
         if (!f) throw new AppError(422, 'bad_date', 'ต้องเลือกวันที่ (YYYY-MM-DD)');
         return f;
       }
+      case 'import-progress': return progress.get(progressKey(actorId, q.get('id'))) || { stage: null, model: null };
       case 'audit': return views.auditList(db, { proposalId: q.get('proposalId'), entityId: q.get('entityId'), limit: q.get('limit') });
       default: throw new AppError(404, 'not_found', 'ไม่พบ API นี้');
     }

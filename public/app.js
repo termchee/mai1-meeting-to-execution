@@ -97,12 +97,14 @@ function busy(text) {
   main.inert = true;
   main.setAttribute('aria-busy', 'true');
   const timer = setInterval(() => { line.textContent = `${text} · ผ่านไป ${Math.round((Date.now() - t0) / 1000)} วินาที`; }, 1000);
-  return () => {
+  const done = () => {
     clearInterval(timer);
     main.inert = false;
     main.removeAttribute('aria-busy');
     if (box.firstChild === el) box.replaceChildren();
   };
+  done.set = (next) => { text = next; };
+  return done;
 }
 async function act(fn, okText) {
   try {
@@ -406,8 +408,14 @@ async function viewImport() {
   const doImport = async (body) => {
     const useAi = mode.value === 'ai';
     const done = useAi ? busy('AI กำลังอ่านบันทึกประชุม ปกติใช้ราว 1 นาที') : () => {};
+    // Ask the server which AI is working right now, so the banner names it and its job.
+    const progressId = useAi ? Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('') : undefined;
+    const stageText = { draft: (m) => `AI ตัวที่ 1 (${m}) กำลังอ่านบันทึกและร่างงาน`, verify: (m) => `AI ตัวที่ 2 (${m}) กำลังตรวจทานร่าง`, revise: (m) => `AI ตัวที่ 1 (${m}) กำลังแก้ร่างตามข้อทักท้วง` };
+    const poll = useAi ? setInterval(async () => {
+      try { const s = await api(`import-progress?id=${progressId}`); if (stageText[s.stage]) done.set(`${stageText[s.stage](s.model)} · ปกติรวมราว 1 นาที`); } catch { /* keep the last text */ }
+    }, 1000) : null;
     let r;
-    try { r = await act(() => api('import', { ...body, extractor: useAi ? 'ai' : 'mock' }), null); } finally { done(); }
+    try { r = await act(() => api('import', { ...body, extractor: useAi ? 'ai' : 'mock', progressId }), null); } finally { clearInterval(poll); done(); }
     if (!r) return;
     flash(r.duplicate ? `นำเข้าซ้ำ: ${r.note}` : `${r.revised ? 'ฉบับแก้ไข: ' : 'นำเข้าแล้ว: '}ได้ร่าง ${r.created} รายการ — ${r.note}${body.sourceType === 'paste' ? ' · ขั้นถัดไป: ผู้นำประชุมเลือกผู้จ่ายงานของแต่ละรายการ' : ''}`);
     go(`inbox/${r.meetingId}`);

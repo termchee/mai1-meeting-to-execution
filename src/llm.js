@@ -348,11 +348,14 @@ export function createTeam({ extractor, verifier }) {
     model: extractor.model,
     verifierModel: verifier.model,
     async extract(args) {
+      const stage = (name, model) => { try { args.onStage?.(name, model); } catch { /* progress is best-effort */ } };
+      stage('draft', extractor.model);
       const first = await extractor.extract(args);
       const agents = { verifier: verifier.model, checked: 0, objections: 0, missed: 0, revised: false, error: null };
       const out = (ex, tail) => ({ ...ex, extractor: `${first.extractor}+${verifier.name}`.slice(0, 60), note: `${ex.note} | ${tail}`, agents });
       let review;
       try {
+        stage('verify', verifier.model);
         review = await verifier.verify({ meeting: args.meeting, segments: args.segments, raw: first.raw, drafts: first.drafts });
       } catch (e) {
         agents.error = String(e?.code || 'error');
@@ -367,6 +370,7 @@ export function createTeam({ extractor, verifier }) {
       ].join('\n');
       let second;
       try {
+        stage('revise', extractor.model);
         second = await extractor.extract({ ...args, revision: { previousRaw: first.raw, feedback } });
       } catch (e) {
         agents.error = String(e?.code || 'error');
