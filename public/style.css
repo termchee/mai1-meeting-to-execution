@@ -253,3 +253,18 @@ select.chipsel.prog { background-color:var(--prog-bg); color:var(--prog); } sele
 .legend ul { list-style:none; display:flex; flex-wrap:wrap; gap:.35rem 1rem; justify-content:center; padding:0; margin:.5rem 0 0; }
 .legend .sw { display:inline-block; width:.85rem; height:.85rem; border-radius:3px; margin-right:.35rem; vertical-align:-.1rem; }
 .sw.mine { background:var(--mine-edge); } .sw.bad { background:var(--bad); } .sw.prog { background:var(--prog); } .sw.rev { background:var(--rev); } .sw.ok { background:var(--ok); } .sw.hold { background:var(--idle); } .sw.act { background:var(--accent); }
+
+/* Colour-blind check (protan, deutan, tritan simulation): colour alone could not keep done/problem and
+   done/in-progress apart, so the tones are spread by lightness and every status also carries a symbol. */
+:root { --ok:#0e7c32; --prog:#0f5157; --rev:#592673; --idle:#737d8c; }
+.col.st-todo { border-top-color:var(--idle); } .bcard.st-todo { border-left-color:var(--idle); }
+.chip.ok::before, .col.st-done h3::before { content:"✓ "; font-weight:700; }
+.chip.bad::before, .chip.due::before, .col.st-blocked h3::before { content:"! "; font-weight:800; }
+.col.st-rework h3::before { content:"↩ "; }
+.chip.prog::before, .col.st-in_progress h3::before { content:"↻ "; }
+.chip.rev::before, .col.st-review h3::before { content:"◎ "; }
+.chip.hold::before, .chip.wait::before, .col.st-todo h3::before { content:"○ "; }
+.chip.warn::before { content:"▶ "; font-size:.8em; }
+.item.wk.st-blocked, .item.wk.st-rework, .bcard.st-blocked, .bcard.st-rework { border-left-style:double; border-left-width:6px; }
+.item.wk.st-done, .bcard.st-done { border-left-style:solid; }
+.item.wk.st-in_progress, .bcard.st-in_progress { border-left-style:dashed; }

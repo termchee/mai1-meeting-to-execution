@@ -719,6 +719,7 @@ function workRow(w, { mine = false } = {}) {
       w.can?.status && !['review', 'done'].includes(w.status)
         ? h('select', { class: `chipsel ${WCLS[w.status]}`, tid: `row-status-${w.id}`, 'aria-label': `สถานะของงาน ${w.title}`, onchange: (e) => moveWork(w, e.target.value) }, moveOpts(w))
         : chip(WSTATUS[w.status], WCLS[w.status]),
+      !mine && needsMe(w) ? h('span', { class: 'chip warn', tid: `mine-${w.id}` }, 'รอคุณ') : null,
       w.can?.edit && w.status !== 'done'
         ? h('label', { class: 'chipdate', title: 'แก้วันส่ง' }, 'ส่ง', h('input', { type: 'date', tid: `row-due-${w.id}`, 'aria-label': `วันส่งของงาน ${w.title}`, value: w.dueDate || '',
           onchange: (e) => { if (e.target.value && e.target.value !== w.dueDate) act(() => api(`work/${encodeURIComponent(w.id)}/edit`, { version: w.version, dueDate: e.target.value }), `เปลี่ยนวันส่งของ “${w.title}” แล้ว และแจ้งเจ้าของงานในแอป`); } })) : null,
@@ -738,7 +739,7 @@ function workBoard(items) {
       list.map((w) => h('div', { class: `bcard st-${w.status}${needsMe(w) ? ' mine' : ''}`, tid: `card-${w.id}`, draggable: 'true', 'data-status': w.status,
         ondragstart: (e) => { e.dataTransfer.setData('text/plain', w.id); e.dataTransfer.effectAllowed = 'move'; } },
         h('a', { class: 'link', href: `#work/${w.id}` }, w.title),
-        dueChip(w),
+        dueChip(w), needsMe(w) ? chip('รอคุณ', 'warn') : null,
         h('div', { class: 'row bmeta' }, avatar(w.ownerId, w.ownerName), h('span', { class: 'mute small grow' }, `${w.ownerName} · ${w.noDeadline ? 'ไม่มีกำหนด' : shortDate(w.dueDate)}`),
           h('label', { class: 'movebtn', title: 'ย้ายไปสถานะอื่น' }, h('span', { 'aria-hidden': 'true' }, '⋯'),
             h('select', { tid: `move-${w.id}`, 'aria-label': `ย้ายงาน ${w.id} ไปสถานะ`, onchange: (e) => moveWork(w, e.target.value) }, moveOpts(w)))))),
