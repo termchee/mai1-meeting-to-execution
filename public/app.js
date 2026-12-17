@@ -204,7 +204,7 @@ function proposalCard(p) {
   addMore('ทำไมส่งให้คนนี้', val(th(p.routingReason)), note(`กฎ ${p.routingRule}`));
 
   const card = h('section', { class: `card ${cls}${wait && wait[0] === S.actor ? ' mine' : ''}`, tid: `proposal-${k}`, 'data-state': p.state, 'data-reviewer': p.reviewerId || '', 'data-kind': p.kind },
-    h('div', { class: 'row keep' }, h('span', { class: 'chip kind', title: KIND[p.kind] || p.kind }, KIND_SHORT[p.kind] || p.kind), chip(stText, stCls), chip(p.origin === 'manual' ? 'สร้างด้วยมือ' : `AI Auto-generated${String(p.state).startsWith('pending') ? ' · รอคนยืนยัน' : ''}`, 'mock'), h('span', { class: 'mute small' }, k)),
+    h('div', { class: 'row keep' }, h('span', { class: 'chip kind', 'data-kind': p.kind, title: KIND[p.kind] || p.kind }, KIND_SHORT[p.kind] || p.kind), chip(stText, stCls), chip(p.origin === 'manual' ? 'สร้างด้วยมือ' : `AI Auto-generated${String(p.state).startsWith('pending') ? ' · รอคนยืนยัน' : ''}`, 'mock'), h('span', { class: 'mute small' }, k)),
     h('h3', { class: 'keep', tid: `title-${k}` }, p.title),
     waitLine,
     summaryLine,
@@ -965,7 +965,7 @@ async function viewContext() {
 function recordList(title, tid, rows, line) {
   return h('section', { class: 'card', tid }, h('h2', null, `${title} (${rows.length})`), rows.length ? rows.map(line) : h('p', { class: 'mute' }, 'ไม่มี'));
 }
-const propLine = (p) => h('div', { class: `item${p.reviewerId && p.reviewerId === S.actor ? ' wk mine' : ''}`, tid: `fu-${p.draftKey}` }, h('div', { class: 'row' }, chip(p.draftKey), chip(KIND[p.kind], 'kind'), h('b', null, p.title)),
+const propLine = (p) => h('div', { class: `item${p.reviewerId && p.reviewerId === S.actor ? ' wk mine' : ''}`, tid: `fu-${p.draftKey}` }, h('div', { class: 'row' }, chip(p.draftKey), h('span', { class: 'chip kind', 'data-kind': p.kind }, KIND[p.kind]), h('b', null, p.title)),
   h('div', { class: 'mute small' }, `ผู้จ่ายงาน ${p.reviewerName ?? '-'} · ${p.reasons.map((r) => r.text).join(' · ') || 'พร้อมยืนยัน'} · `, h('a', { class: 'link', href: `#inbox/${p.meetingId}` }, p.meetingTitle)));
 
 async function viewFollowup() {

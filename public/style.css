@@ -265,6 +265,14 @@ select.chipsel.prog { background-color:var(--prog-bg); color:var(--prog); } sele
 .chip.rev::before, .col.st-review h3::before { content:"◎ "; }
 .chip.hold::before, .chip.wait::before, .col.st-todo h3::before { content:"○ "; }
 .chip.warn::before { content:"▶ "; font-size:.8em; }
-.item.wk.st-blocked, .item.wk.st-rework, .bcard.st-blocked, .bcard.st-rework { border-left-style:double; border-left-width:6px; }
-.item.wk.st-done, .bcard.st-done { border-left-style:solid; }
-.item.wk.st-in_progress, .bcard.st-in_progress { border-left-style:dashed; }
+
+/* A small picture per draft type, so the type reads at a glance without spending another colour. */
+.chip.kind[data-kind="create_task"]::before { content:"➕ "; }
+.chip.kind[data-kind="update_task"]::before, .chip.kind[data-kind="update_routine_occurrence"]::before { content:"✏️ "; }
+.chip.kind[data-kind$="_request"]::before { content:"🔁 "; }
+.chip.kind[data-kind="record_decision"]::before { content:"🤝 "; }
+.chip.kind[data-kind="record_idea"]::before { content:"💡 "; }
+.chip.kind[data-kind="ask_clarification"]::before { content:"❓ "; }
+.chip.kind[data-kind="no_action"]::before { content:"⏸️ "; }
+/* Disabled buttons stay readable: measured 1.57:1 before, the weakest text in the app. */
+button:disabled, button.primary:disabled, button.ghost:disabled { background:#e3e7ee; color:#55606f; border-color:#cfd5df; }
