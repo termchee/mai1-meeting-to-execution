@@ -199,7 +199,7 @@ function proposalCard(p) {
   if (p.related) addMore('เกี่ยวข้องกับ', val(`${p.related.title}${p.related.resultId ? ` → ${p.related.resultId}` : ' (ยังไม่บันทึก)'}`));
   addMore('ทำไมส่งให้คนนี้', val(th(p.routingReason)), note(`กฎ ${p.routingRule}`));
 
-  const card = h('section', { class: `card ${cls}`, tid: `proposal-${k}`, 'data-state': p.state, 'data-reviewer': p.reviewerId || '', 'data-kind': p.kind },
+  const card = h('section', { class: `card ${cls}${wait && wait[0] === S.actor ? ' mine' : ''}`, tid: `proposal-${k}`, 'data-state': p.state, 'data-reviewer': p.reviewerId || '', 'data-kind': p.kind },
     h('div', { class: 'row keep' }, h('span', { class: 'chip kind', title: KIND[p.kind] || p.kind }, KIND_SHORT[p.kind] || p.kind), chip(stText, stCls), chip(p.origin === 'manual' ? 'สร้างด้วยมือ' : `AI Auto-generated${String(p.state).startsWith('pending') ? ' · รอคนยืนยัน' : ''}`, 'mock'), h('span', { class: 'mute small' }, k)),
     h('h3', { class: 'keep', tid: `title-${k}` }, p.title),
     waitLine,
