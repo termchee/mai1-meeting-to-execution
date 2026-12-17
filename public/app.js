@@ -11,14 +11,16 @@ const KIND_SHORT = { create_task: 'งานใหม่', update_task: 'แก�
   change_process_request: 'คำขอเปลี่ยนแปลง', change_kpi_target_request: 'คำขอเปลี่ยนแปลง', create_project_request: 'คำขอเปลี่ยนแปลง', record_decision: 'ข้อตกลง', record_idea: 'ไอเดีย', ask_clarification: 'ต้องถามเพิ่ม', no_action: 'ไม่ต้องทำอะไร' };
 const KIND_GROUP = (k) => (['create_task', 'update_task', 'update_routine_occurrence'].includes(k) ? 'งาน' : k === 'record_decision' ? 'ข้อตกลง' : 'อื่น ๆ');
 const STATE = {
-  pending_review: ['รอผู้มีอำนาจตรวจ', 'warn'], pending_routing: ['รอผู้นำประชุมกำหนดผู้จ่ายงาน', 'bad'], pending_clarification: ['รอถามเพิ่ม', 'bad'],
+  pending_review: ['รอผู้มีอำนาจตรวจ', 'wait'], pending_routing: ['รอผู้นำประชุมกำหนดผู้จ่ายงาน', 'bad'], pending_clarification: ['รอถามเพิ่ม', 'bad'],
   approved_and_applied: ['บันทึกแล้ว', 'ok'], rejected: ['ปฏิเสธ', 'bad'], deferred: ['พักไว้', 'hold'],
 };
 const WSTATUS = { todo: 'ยังไม่เริ่ม', in_progress: 'กำลังทำ', blocked: 'ติดขัด', rework: 'ส่งกลับแก้ไข', review: 'รอตรวจรับ', done: 'เสร็จ' };
 // The owner picks from these; "review" and "rework" are set by the hand-in and send-back steps.
 const MOVABLE = ['todo', 'in_progress', 'blocked', 'done'];
 const moveOpts = (w) => Object.entries(WSTATUS).filter(([v]) => MOVABLE.includes(v) || v === w.status).map(([v, l]) => opt(v, v === 'done' && w.status !== 'done' ? 'เสร็จ (ส่งตรวจรับ)' : l, v === w.status));
-const WCLS = { todo: 'hold', in_progress: 'prog', blocked: 'bad', rework: 'warn', review: 'mock', done: 'ok' };
+const WCLS = { todo: 'hold', in_progress: 'prog', blocked: 'bad', rework: 'bad', review: 'rev', done: 'ok' };
+// Yellow means one thing in this app: the item is waiting on the signed-in person.
+const needsMe = (w) => (w.ownerId === S.actor && ['todo', 'in_progress', 'blocked', 'rework'].includes(w.status)) || (w.delegatorId === S.actor && w.status === 'review');
 const WTYPE = { project_task: 'งานโปรเจกต์', ad_hoc: 'งานทั่วไป', routine_occurrence: 'รอบงาน routine' };
 const SOURCE = { transcript: 'จาก transcript', user: 'กำหนดเองโดยคน', user_no_deadline: 'คนยืนยันว่าไม่มีกำหนด', meeting_context: 'จากบริบทการประชุม', exact_id: 'ตรงรหัสในข้อความ' };
 const RESULT_TYPE = { work_item: 'งาน', change_request: 'คำขอเปลี่ยนแปลง', decision: 'ข้อตกลง', idea: 'ไอเดีย', none: 'ไม่มีรายการใหม่' };
@@ -697,21 +699,21 @@ function avatar(id, name) {
   const letter = [...String(name || '?').replace(/^คุณ/, '')][0] || '?';
   let n = 0;
   for (const c of String(id)) n = (n * 31 + c.charCodeAt(0)) % 6;
-  return h('span', { class: `avatar a${n}`, title: `${name} (${id})`, 'aria-hidden': 'true' }, letter);
+  return h('span', { class: `avatar a${n}${id === S.actor ? ' me' : ''}`, title: `${name} (${id})`, 'aria-hidden': 'true' }, letter);
 }
 function dueChip(w) {
   if (w.status === 'done' || !w.dueDate) return null;
   const t = today();
   if (w.dueDate < t) return chip(`เกินกำหนด ${Math.round((Date.parse(t) - Date.parse(w.dueDate)) / 864e5)} วัน`, 'bad');
-  if (w.dueDate === t) return chip('ส่งวันนี้', 'warn');
+  if (w.dueDate === t) return chip('ส่งวันนี้', 'due');
   return null;
 }
-const leftChip = (w) => (w.inheritedFromName ? h('span', { class: 'chip warn', tid: 'inherited-chip' }, `งานของพนักงานที่ลาออก: ${w.inheritedFromName}`) : null);
+const leftChip = (w) => (w.inheritedFromName ? h('span', { class: 'chip hold', tid: 'inherited-chip' }, `งานของพนักงานที่ลาออก: ${w.inheritedFromName}`) : null);
 // Title first, status chips on the line below. `mine` drops the owner, which the page already implies.
 function workRow(w, { mine = false } = {}) {
   const where = w.projectId ? `โปรเจกต์ ${w.projectId}` : w.routineTemplateId ? `งานประจำ ${w.routineTemplateId} รอบ ${w.periodKey}` : `งานทั่วไป ${w.orgName}`;
   const due = w.noDeadline ? 'ไม่มีกำหนดส่ง' : `ส่ง ${fmtDate(w.dueDate)}`;
-  return h('div', { class: 'item', tid: `work-${w.id}`, 'data-status': w.status, 'data-due': w.dueDate || '', 'data-owner': w.ownerId, 'data-version': w.version },
+  return h('div', { class: `item wk st-${w.status}${!mine && needsMe(w) ? ' mine' : ''}`, tid: `work-${w.id}`, 'data-status': w.status, 'data-due': w.dueDate || '', 'data-owner': w.ownerId, 'data-version': w.version },
     h('div', { class: 'wtitle' }, h('a', { class: 'link', href: `#work/${w.id}` }, h('b', null, w.title))),
     h('div', { class: 'row' }, chip(w.id), chip(WTYPE[w.type]),
       w.can?.status && !['review', 'done'].includes(w.status)
@@ -733,7 +735,7 @@ function workBoard(items) {
     const list = items.filter((w) => w.status === status);
     const col = h('div', { class: `col st-${status}`, tid: `col-${status}`, 'data-status': status },
       h('h3', null, label, h('span', { class: 'mute small' }, ` ${list.length}`)),
-      list.map((w) => h('div', { class: `bcard st-${w.status}`, tid: `card-${w.id}`, draggable: 'true', 'data-status': w.status,
+      list.map((w) => h('div', { class: `bcard st-${w.status}${needsMe(w) ? ' mine' : ''}`, tid: `card-${w.id}`, draggable: 'true', 'data-status': w.status,
         ondragstart: (e) => { e.dataTransfer.setData('text/plain', w.id); e.dataTransfer.effectAllowed = 'move'; } },
         h('a', { class: 'link', href: `#work/${w.id}` }, w.title),
         dueChip(w),
@@ -962,7 +964,7 @@ async function viewContext() {
 function recordList(title, tid, rows, line) {
   return h('section', { class: 'card', tid }, h('h2', null, `${title} (${rows.length})`), rows.length ? rows.map(line) : h('p', { class: 'mute' }, 'ไม่มี'));
 }
-const propLine = (p) => h('div', { class: 'item', tid: `fu-${p.draftKey}` }, h('div', { class: 'row' }, chip(p.draftKey), chip(KIND[p.kind], 'kind'), h('b', null, p.title)),
+const propLine = (p) => h('div', { class: `item${p.reviewerId && p.reviewerId === S.actor ? ' wk mine' : ''}`, tid: `fu-${p.draftKey}` }, h('div', { class: 'row' }, chip(p.draftKey), chip(KIND[p.kind], 'kind'), h('b', null, p.title)),
   h('div', { class: 'mute small' }, `ผู้จ่ายงาน ${p.reviewerName ?? '-'} · ${p.reasons.map((r) => r.text).join(' · ') || 'พร้อมยืนยัน'} · `, h('a', { class: 'link', href: `#inbox/${p.meetingId}` }, p.meetingTitle)));
 
 async function viewFollowup() {
@@ -979,7 +981,7 @@ async function viewFollowup() {
     recordList('รอระบุขอบเขต / ต้องถามเพิ่ม', 'fu-routing', d.pendingRouting, propLine),
     recordList('ข้อตกลง', 'fu-decisions', d.decisions, (r) => h('div', { class: 'item' }, h('b', null, `${r.id} ${r.text}`), h('div', { class: 'mute small' }, `ยืนยันโดย ${r.authority}`), src(r))),
     recordList('คำขอเปลี่ยนแปลง', 'fu-changes', d.changeRequests, (r) => h('div', { class: 'item', tid: `cr-${r.id}`, 'data-status': r.status }, h('b', null, `${r.id} ${r.title}`),
-      h('div', { class: 'row' }, chip(`สถานะคำขอ: ${CR_STATUS[r.status] || r.status}`, 'warn'), chip(r.implementationWorkItemId ? `งานลงมือทำ: ${r.implementationWorkItemId} (${WSTATUS[r.implementationStatus]})` : 'ยังไม่มีงานลงมือทำ')),
+      h('div', { class: 'row' }, chip(`สถานะคำขอ: ${CR_STATUS[r.status] || r.status}`, 'hold'), chip(r.implementationWorkItemId ? `งานลงมือทำ: ${r.implementationWorkItemId} (${WSTATUS[r.implementationStatus]})` : 'ยังไม่มีงานลงมือทำ')),
       h('div', { class: 'mute small' }, `เรื่อง ${r.targetId ?? '-'} · ตอนนี้: ${plain(r.current)} · ที่เสนอ: ${plain(r.proposed)} · อนุมัติคำขอโดย ${r.authority} (${th(r.authorityRole)}) · วันมีผล: ยังไม่กำหนด`), src(r))),
     recordList('ไอเดีย', 'fu-ideas', d.ideas, (r) => h('div', { class: 'item' }, h('b', null, `${r.id} ${r.text}`), src(r))),
   );

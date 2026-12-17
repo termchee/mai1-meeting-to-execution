@@ -11,7 +11,7 @@
   <div class="brand">
     <h1>MAI1 · จากประชุมสู่การลงมือทำ</h1>
     <div class="badges" data-testid="demo-badges">
-      <span class="badge warn">เดโม Phase 1</span>
+      <span class="badge">เดโม Phase 1</span>
       <span class="badge">ข้อมูลสมมติ</span>
       <span class="badge" id="mode-badge" data-testid="mode-badge">ตัวสกัด: กำลังตรวจ…</span>
     </div>
@@ -26,6 +26,18 @@
 <nav id="nav" class="tabs"></nav>
 <div id="flash" class="flash" role="status" aria-live="polite"></div>
 <main id="main"></main>
+<details class="legend" data-testid="legend">
+  <summary>ความหมายของสี</summary>
+  <ul>
+    <li><span class="sw mine"></span>เหลือง: รอคุณทำ</li>
+    <li><span class="sw bad"></span>แดง: มีปัญหา (เกินกำหนด ติดขัด ส่งกลับแก้ไข)</li>
+    <li><span class="sw prog"></span>เขียวอมฟ้า: กำลังทำ</li>
+    <li><span class="sw rev"></span>ม่วง: รอตรวจรับ</li>
+    <li><span class="sw ok"></span>เขียว: เสร็จหรือบันทึกแล้ว</li>
+    <li><span class="sw hold"></span>เทา: ยังไม่เริ่ม หรือรอคนอื่น</li>
+    <li><span class="sw act"></span>น้ำเงิน: กดได้</li>
+  </ul>
+</details>
 <footer class="foot">ระบบเดโมในเครื่อง ไม่เชื่อม SharePoint/Teams/Planner เรียกออกนอกเครื่องเฉพาะ API ของโมเดลเมื่อเปิดใช้ตัวสกัด AI ไม่มีข้อมูลบริษัทจริง</footer>
 <script type="module" src="/app.js"></script>
 </body>

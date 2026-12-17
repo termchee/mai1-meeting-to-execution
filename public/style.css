@@ -221,3 +221,35 @@ details.inline button { align-self:end; }
 .card.mine { background:#fff9e6; border-left:6px solid #e0a100; box-shadow:0 0 0 1px #f0d48a, var(--shadow); }
 .card.mine .waiting.me { background:#ffe49a; border-left:0; }
 .card.mine .chip.warn { background:#ffe2a6; }
+
+/* ---- Colour system: one colour, one meaning ----
+   yellow = waiting on you · red = problem · teal = in progress · purple = waiting for acceptance
+   green = done/recorded · grey = not started or waiting on someone else · blue = can be pressed */
+:root { --mine:#fff9e6; --mine-edge:#e0a100; --prog:#0f766e; --prog-bg:#d9f2ee; --rev:#6b3fa0; --rev-bg:#ece4fb; --idle:#8a94a3; }
+.chip.wait { background:#e9ecf1; color:#4a5466; }
+.chip.kind { background:#fff; color:var(--ink); box-shadow:inset 0 0 0 1px #b9c2d0; font-weight:600; }
+.chip.mock { background:transparent; color:var(--mute); box-shadow:inset 0 0 0 1px var(--line); }
+.chip.prog { background:var(--prog-bg); color:var(--prog); }
+.chip.rev { background:var(--rev-bg); color:var(--rev); }
+.chip.due { background:#fff; color:var(--bad); box-shadow:inset 0 0 0 1px var(--bad); }
+select.chipsel.prog { background-color:var(--prog-bg); color:var(--prog); } select.chipsel.hold { background-color:#e9ecf1; }
+.reasons { background:#eef1f6; color:var(--ink); border-left:3px solid var(--idle); }
+.ugroup h4.soon { color:var(--ink); }
+.count { background:var(--mine-edge); color:#1c2430; font-weight:700; } .count.note { background:#5d6878; color:#fff; }
+/* Work rows and board cards carry the same status edge. */
+.item.wk { border-left:4px solid var(--idle); padding-left:.65rem; border-radius:4px; }
+.item.wk.st-in_progress, .bcard.st-in_progress { border-left-color:var(--prog); } .col.st-in_progress { border-top-color:var(--prog); }
+.item.wk.st-blocked, .item.wk.st-rework, .bcard.st-rework { border-left-color:var(--bad); } .col.st-rework { border-top-color:var(--bad); }
+.item.wk.st-review, .bcard.st-review { border-left-color:var(--rev); } .col.st-review { border-top-color:var(--rev); }
+.item.wk.st-done { border-left-color:var(--ok); }
+.bcard.st-rework { background:#fff; }
+.item.wk.mine, .bcard.mine { background:var(--mine); box-shadow:0 0 0 1px #f0d48a; }
+.item.wk.mine { padding-top:.6rem; padding-bottom:.6rem; padding-right:.5rem; margin:.35rem 0; }
+.item.wk.mine:not([class*="st-"]) { border-left-color:var(--mine-edge); }
+.avatar.me { box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--mine-edge); }
+[data-testid="fu-overdue"] { border-left:6px solid var(--bad); } [data-testid="fu-overdue"] > h2 { color:var(--bad); }
+.legend { max-width:60rem; margin:.4rem auto 0; padding:0 1rem; font-size:.85rem; color:var(--mute); }
+.legend summary { cursor:pointer; width:fit-content; margin:0 auto; }
+.legend ul { list-style:none; display:flex; flex-wrap:wrap; gap:.35rem 1rem; justify-content:center; padding:0; margin:.5rem 0 0; }
+.legend .sw { display:inline-block; width:.85rem; height:.85rem; border-radius:3px; margin-right:.35rem; vertical-align:-.1rem; }
+.sw.mine { background:var(--mine-edge); } .sw.bad { background:var(--bad); } .sw.prog { background:var(--prog); } .sw.rev { background:var(--rev); } .sw.ok { background:var(--ok); } .sw.hold { background:var(--idle); } .sw.act { background:var(--accent); }
