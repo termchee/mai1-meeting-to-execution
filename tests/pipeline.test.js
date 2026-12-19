@@ -265,3 +265,23 @@ test('AT-19 unsupported paste: no borrowed fixture output, honest note, manual d
   assert.equal(caught(() => paste(db, 'a', { projectId: 'P-NOPE' })).code, 'bad_meta');
   assert.equal(proposalsOfRevision(db, r.revisionId).length, 1);
 });
+
+test('ชื่อไฟล์ไทยที่เพี้ยนจากการแตก ZIP บน Windows ถูกแก้กลับ ทั้งตอนนำเข้าและข้อมูลที่บันทึกไว้แล้ว', async () => {
+  const { repairMojibake } = await import('../public/mojibake.js');
+  const { openDb } = await import('../src/db.js');
+  const { mkdtempSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const bad = '1-α╕¢α╕úα╕░α╕èα╕╕α╕í';
+  assert.equal(repairMojibake(bad), '1-ประชุม');
+  assert.equal(repairMojibake('ประชุม α β café'), 'ประชุม α β café');
+  const path = join(mkdtempSync(join(tmpdir(), 'mai1-')), 'm.db');
+  const db = openDb(path);
+  (await import('../src/reset.js')).ensureSeeded(db);
+  const pid = db.prepare('SELECT id FROM person LIMIT 1').get().id;
+  db.prepare('INSERT INTO notification (person_id, kind, work_item_id, text, created_at) VALUES (?,?,?,?,?)').run(pid, 'x', null, `นำเข้า “${bad}”`, '2026-12-19T00:00:00Z');
+  db.close();
+  const again = openDb(path);
+  assert.equal(again.prepare('SELECT text FROM notification').get().text, 'นำเข้า “1-ประชุม”');
+  again.close();
+});

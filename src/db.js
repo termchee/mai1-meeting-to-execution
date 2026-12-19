@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { repairMojibake } from '../public/mojibake.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_DB_PATH = resolve(HERE, '..', 'data', 'mai1-demo.db');
@@ -155,7 +156,18 @@ export function openDb(path = process.env.MAI1_DB || DEFAULT_DB_PATH) {
   db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL;');
   migrate(db);
+  repairStoredText(db);
   return db;
+}
+
+/** Fixes meeting titles and notifications saved before file names were repaired on import. Safe to run on every start. */
+function repairStoredText(db) {
+  for (const [table, key, col] of [['meeting', 'id', 'title'], ['notification', 'id', 'text']]) {
+    for (const row of db.prepare(`SELECT ${key} AS k, ${col} AS v FROM ${table} WHERE ${col} LIKE '%α%'`).all()) {
+      const fixed = repairMojibake(row.v);
+      if (fixed !== row.v) db.prepare(`UPDATE ${table} SET ${col} = ? WHERE ${key} = ?`).run(fixed, row.k);
+    }
+  }
 }
 
 function migrate(db) {

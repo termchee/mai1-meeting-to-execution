@@ -1,5 +1,6 @@
 // Turns an uploaded .txt / .vtt file into the plain line format the import box accepts.
 // Pure text handling in the browser: the result lands in the textarea for the user to check before importing.
+import { repairMojibake } from './mojibake.js';
 export const FILE_LIMIT_BYTES = 1_000_000;
 
 const CUE = /^((?:\d{1,2}:)?\d{2}:\d{2})[.,]\d{3}\s+-->\s+(?:\d{1,2}:)?\d{2}:\d{2}[.,]\d{3}/;
@@ -60,7 +61,7 @@ export function suggestMeta({ text = '', fileName = '', fileModified = null, now
   const set = (k, v, reason) => { if (v) { values[k] = v; why[k] = reason; } };
   const body = String(text);
 
-  const stem = String(fileName).replace(/\.[^.]+$/, '').trim();
+  const stem = repairMojibake(fileName).replace(/\.[^.]+$/, '').trim();
   if (stem) set('title', stem.slice(0, 120), 'จากชื่อไฟล์');
 
   const m = stem.match(/(20\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?:[T_ -]?([01]\d|2[0-3])[-:.]?([0-5]\d))?/);

@@ -3,6 +3,7 @@
 import { AppError, audit, nextId, notify, nowIso, tx } from './db.js';
 import { FIXTURES } from './fixtures.js';
 import { mockExtractor } from './extract.js';
+import { repairMojibake } from '../public/mojibake.js';
 import { NORMALIZE_METHOD, normalizeTranscript, sha256 } from './text.js';
 import { buildProposal } from './reconcile.js';
 import { computeReasons, OPEN_STATES } from './route.js';
@@ -32,7 +33,7 @@ export function parseSegments(normalized) {
 
 function checkMeta(db, meta) {
   const m = meta && typeof meta === 'object' ? meta : {};
-  const title = String(m.title || '').trim();
+  const title = repairMojibake(m.title || '').trim();
   if (!title || title.length > 200) throw new AppError(422, 'bad_meta', 'ต้องมีชื่อการประชุม (ไม่เกิน 200 ตัวอักษร)');
   const occurredAt = String(m.occurredAt || '');
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$/.test(occurredAt) || Number.isNaN(Date.parse(occurredAt))) {
